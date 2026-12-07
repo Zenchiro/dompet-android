@@ -211,7 +211,6 @@ function TransactionModalInner({
                 step="any"
                 min="0.01"
                 required
-                autoFocus
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0"

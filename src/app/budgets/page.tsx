@@ -1,24 +1,74 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useFinance } from "@/components/finance-provider";
 import { formatCurrency } from "@/lib/currency";
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 export default function BudgetsPage() {
   const { budgets, categories, transactions, currency, upsertBudget, deleteBudget } =
     useFinance();
 
   const [month, setMonth] = useState("");
+  const [defaultMonth, setDefaultMonth] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   React.useEffect(() => {
     const id = requestAnimationFrame(() => {
       const d = new Date();
-      setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      setDefaultMonth(ym);
+      setMonth(ym);
     });
     return () => cancelAnimationFrame(id);
   }, []);
+
+  const selectedYear = month ? Number(month.slice(0, 4)) : 0;
+  const selectedMonthNum = month ? Number(month.slice(5, 7)) : 1;
+
+  const availableYears = useMemo(() => {
+    const years = new Set<number>();
+    if (selectedYear) years.add(selectedYear);
+    for (const b of budgets) {
+      const y = Number(b.month.slice(0, 4));
+      if (Number.isFinite(y) && y > 1900) years.add(y);
+    }
+    for (const t of transactions) {
+      const y = Number(t.date.slice(0, 4));
+      if (Number.isFinite(y) && y > 1900) years.add(y);
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [budgets, transactions, selectedYear]);
+
+  function shiftMonth(delta: number) {
+    if (!month) return;
+    const d = new Date(selectedYear, selectedMonthNum - 1 + delta, 1);
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+
+  const isCustomMonth = Boolean(defaultMonth && month && month !== defaultMonth);
+  const selectedMonthLabel = month
+    ? new Date(selectedYear, selectedMonthNum - 1, 1).toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+      })
+    : "this month";
 
   const [modalOpen, setModalOpen] = useState(false);
   const [categoryId, setCategoryId] = useState("");
@@ -90,20 +140,30 @@ export default function BudgetsPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white">Budgets</h1>
             <p className="text-sm text-slate-400">
-              Track monthly spending limits per category
+              Spending limits for {selectedMonthLabel}
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="rounded-xl bg-[#0f1624] border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
-            />
+            <button
+              type="button"
+              onClick={() => setCalendarOpen((v) => !v)}
+              aria-label="Select month"
+              title="Switch Month"
+              className={`relative rounded-xl p-2.5 border transition cursor-pointer ${
+                calendarOpen || isCustomMonth
+                  ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
+                  : "bg-[#0f1624] border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800"
+              }`}
+            >
+              <Calendar className="h-5 w-5" />
+              {isCustomMonth && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400" />
+              )}
+            </button>
             <button
               type="button"
               onClick={openNew}
@@ -114,6 +174,76 @@ export default function BudgetsPage() {
             </button>
           </div>
         </div>
+
+        {/* Collapsible Month / Year Picker */}
+        {calendarOpen && (
+          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Previous month"
+                className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800 p-2 text-slate-300 transition cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <select
+                value={selectedMonthNum}
+                onChange={(e) =>
+                  selectedYear &&
+                  setMonth(
+                    `${selectedYear}-${String(Number(e.target.value)).padStart(2, "0")}`
+                  )
+                }
+                aria-label="Select month"
+                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
+              >
+                {MONTH_NAMES.map((name, idx) => (
+                  <option key={name} value={idx + 1}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedYear}
+                onChange={(e) =>
+                  setMonth(
+                    `${Number(e.target.value)}-${String(selectedMonthNum).padStart(2, "0")}`
+                  )
+                }
+                aria-label="Select year"
+                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
+              >
+                {availableYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                aria-label="Next month"
+                className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800 p-2 text-slate-300 transition cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            {isCustomMonth && (
+              <button
+                type="button"
+                onClick={() => setMonth(defaultMonth)}
+                className="rounded-xl px-3 py-2 text-xs font-medium bg-[#090d16] border border-slate-800 text-emerald-300 hover:bg-slate-800 transition cursor-pointer"
+              >
+                Back to This Month
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Overall Summary */}
         <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 space-y-3">
