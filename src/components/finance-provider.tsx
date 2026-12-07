@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,7 @@ import type {
 } from "@/lib/types";
 
 const DEMO_STORAGE_KEY = "dompet_demo_state_v1";
+const CLOUD_CACHE_KEY = "dompet_cloud_cache_v1";
 
 function generateId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -135,13 +137,25 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const saveCloudCache = useCallback((uid: string, next: FinanceState) => {
+    try {
+      localStorage.setItem(
+        CLOUD_CACHE_KEY,
+        JSON.stringify({ userId: uid, state: next })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
   const fetchSupabaseData = useCallback(async () => {
     if (!supabase) return;
     setSyncStatus("syncing");
     try {
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user ?? null;
 
       if (!user) {
         setUserId(null);
@@ -164,7 +178,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         supabase.from("budgets").select("*").eq("user_id", user.id),
       ]);
 
-      setState({
+      const nextState: FinanceState = {
         profile: profileRes.data ?? null,
         wallets: (walletsRes.data ?? []).map((w) => ({
           ...w,
@@ -174,7 +188,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         categories: categoriesRes.data ?? [],
         transactions: (txRes.data ?? []).map((t) => ({ ...t, amount: Number(t.amount) })),
         budgets: (budgetsRes.data ?? []).map((b) => ({ ...b, amount: Number(b.amount) })),
-      });
+      };
+      setState(nextState);
+      saveCloudCache(user.id, nextState);
       setSyncStatus("synced");
       setLastSyncedAt(new Date().toISOString());
     } catch {
@@ -182,9 +198,19 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, saveCloudCache]);
 
-  // Initial load
+  const realtimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleRealtimeSync = useCallback(() => {
+    if (realtimeTimerRef.current) {
+      clearTimeout(realtimeTimerRef.current);
+    }
+    realtimeTimerRef.current = setTimeout(() => {
+      fetchSupabaseData();
+    }, 450);
+  }, [fetchSupabaseData]);
+
+  // Initial load (hydrate from local cache immediately, then revalidate in background)
   useEffect(() => {
     if (isDemo) {
       const id = requestAnimationFrame(() => {
@@ -208,12 +234,32 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
 
     const id = requestAnimationFrame(() => {
+      try {
+        const raw = localStorage.getItem(CLOUD_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { userId?: string; state?: FinanceState };
+          if (parsed?.state) {
+            setState(parsed.state);
+            if (parsed.userId) setUserId(parsed.userId);
+            setLoading(false);
+          }
+        }
+      } catch {
+        // Ignore corrupt cache
+      }
       fetchSupabaseData();
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        try {
+          localStorage.removeItem(CLOUD_CACHE_KEY);
+        } catch {
+          // Ignore
+        }
+      }
       fetchSupabaseData();
     });
 
@@ -223,33 +269,26 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isDemo, fetchSupabaseData, supabase]);
 
-  // Supabase Realtime multi-device sync
+  // Supabase Realtime multi-device sync (debounced)
   useEffect(() => {
     if (isDemo || !supabase || !userId) return;
 
     const channel = supabase
       .channel(`dompet-sync-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, () => {
-        fetchSupabaseData();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "transactions" }, () => {
-        fetchSupabaseData();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, () => {
-        fetchSupabaseData();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "budgets" }, () => {
-        fetchSupabaseData();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => {
-        fetchSupabaseData();
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, scheduleRealtimeSync)
+      .on("postgres_changes", { event: "*", schema: "public", table: "transactions" }, scheduleRealtimeSync)
+      .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, scheduleRealtimeSync)
+      .on("postgres_changes", { event: "*", schema: "public", table: "budgets" }, scheduleRealtimeSync)
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, scheduleRealtimeSync)
       .subscribe();
 
     return () => {
+      if (realtimeTimerRef.current) {
+        clearTimeout(realtimeTimerRef.current);
+      }
       supabase.removeChannel(channel);
     };
-  }, [isDemo, supabase, userId, fetchSupabaseData]);
+  }, [isDemo, supabase, userId, scheduleRealtimeSync]);
 
   // Register PWA Service Worker
   useEffect(() => {
@@ -287,8 +326,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (!supabase || !userId) {
         throw new Error("You must be signed in to add a transaction.");
       }
-      setSyncStatus("syncing");
-      const { error } = await supabase.from("transactions").insert({
+      const prevState = state;
+      const iso = new Date().toISOString();
+      const tempId = generateId("temp-t");
+      const optimisticTx: Transaction = {
+        id: tempId,
         user_id: userId,
         type: input.type,
         amount: input.amount,
@@ -297,14 +339,55 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         category_id: input.type === "transfer" ? null : input.category_id ?? null,
         note: input.note,
         date: input.date,
-      });
+        created_at: iso,
+        updated_at: iso,
+      };
+      const optimisticNext: FinanceState = {
+        ...state,
+        wallets: applyTransactionToWallets(state.wallets, optimisticTx, 1),
+        transactions: [optimisticTx, ...state.transactions].sort((a, b) =>
+          b.date.localeCompare(a.date)
+        ),
+      };
+      setState(optimisticNext);
+      saveCloudCache(userId, optimisticNext);
+      setSyncStatus("syncing");
+
+      const { data, error } = await supabase
+        .from("transactions")
+        .insert({
+          user_id: userId,
+          type: input.type,
+          amount: input.amount,
+          wallet_id: input.wallet_id,
+          to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
+          category_id: input.type === "transfer" ? null : input.category_id ?? null,
+          note: input.note,
+          date: input.date,
+        })
+        .select("*")
+        .single();
       if (error) {
+        setState(prevState);
+        saveCloudCache(userId, prevState);
         setSyncStatus("error");
         throw new Error(error.message || "Database operation failed");
       }
-      await fetchSupabaseData();
+      if (data) {
+        const savedTx: Transaction = { ...data, amount: Number(data.amount) };
+        setState((curr) => {
+          const updated: FinanceState = {
+            ...curr,
+            transactions: curr.transactions.map((t) => (t.id === tempId ? savedTx : t)),
+          };
+          saveCloudCache(userId, updated);
+          return updated;
+        });
+      }
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
     },
-    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
   );
 
   const updateTransaction = useCallback(
@@ -336,7 +419,32 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!supabase || !userId) {
-        throw new Error("You must be signed in to add a transaction.");
+        throw new Error("You must be signed in to update a transaction.");
+      }
+      const prevState = state;
+      const existing = state.transactions.find((t) => t.id === id);
+      if (existing) {
+        const revertedWallets = applyTransactionToWallets(state.wallets, existing, -1);
+        const updatedTx: Transaction = {
+          ...existing,
+          type: input.type,
+          amount: input.amount,
+          wallet_id: input.wallet_id,
+          to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
+          category_id: input.type === "transfer" ? null : input.category_id ?? null,
+          note: input.note,
+          date: input.date,
+          updated_at: new Date().toISOString(),
+        };
+        const optimisticNext: FinanceState = {
+          ...state,
+          wallets: applyTransactionToWallets(revertedWallets, updatedTx, 1),
+          transactions: state.transactions
+            .map((t) => (t.id === id ? updatedTx : t))
+            .sort((a, b) => b.date.localeCompare(a.date)),
+        };
+        setState(optimisticNext);
+        saveCloudCache(userId, optimisticNext);
       }
       setSyncStatus("syncing");
       const { error } = await supabase
@@ -354,12 +462,15 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         .eq("id", id)
         .eq("user_id", userId);
       if (error) {
+        setState(prevState);
+        saveCloudCache(userId, prevState);
         setSyncStatus("error");
         throw new Error(error.message || "Database operation failed");
       }
-      await fetchSupabaseData();
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
     },
-    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
   );
 
   const deleteTransaction = useCallback(
@@ -377,7 +488,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!supabase || !userId) {
-        throw new Error("You must be signed in to add a transaction.");
+        throw new Error("You must be signed in to delete a transaction.");
+      }
+      const prevState = state;
+      const existing = state.transactions.find((t) => t.id === id);
+      if (existing) {
+        const optimisticNext: FinanceState = {
+          ...state,
+          wallets: applyTransactionToWallets(state.wallets, existing, -1),
+          transactions: state.transactions.filter((t) => t.id !== id),
+        };
+        setState(optimisticNext);
+        saveCloudCache(userId, optimisticNext);
       }
       setSyncStatus("syncing");
       const { error } = await supabase
@@ -386,12 +508,15 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         .eq("id", id)
         .eq("user_id", userId);
       if (error) {
+        setState(prevState);
+        saveCloudCache(userId, prevState);
         setSyncStatus("error");
         throw new Error(error.message || "Database operation failed");
       }
-      await fetchSupabaseData();
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
     },
-    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
   );
 
   const addWallet = useCallback(
@@ -442,8 +567,17 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!supabase || !userId) {
-        throw new Error("You must be signed in to add a transaction.");
+        throw new Error("You must be signed in to update a wallet.");
       }
+      const prevState = state;
+      const optimisticNext: FinanceState = {
+        ...state,
+        wallets: state.wallets.map((w) =>
+          w.id === id ? { ...w, ...patch, updated_at: new Date().toISOString() } : w
+        ),
+      };
+      setState(optimisticNext);
+      saveCloudCache(userId, optimisticNext);
       setSyncStatus("syncing");
       const { error } = await supabase
         .from("wallets")
@@ -451,12 +585,15 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         .eq("id", id)
         .eq("user_id", userId);
       if (error) {
+        setState(prevState);
+        saveCloudCache(userId, prevState);
         setSyncStatus("error");
         throw new Error(error.message || "Database operation failed");
       }
-      await fetchSupabaseData();
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
     },
-    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
   );
 
   const deleteWallet = useCallback(
