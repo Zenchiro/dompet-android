@@ -254,17 +254,32 @@ export default function TransactionsPage() {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowAllMonths((v) => !v)}
-            className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition cursor-pointer ${
-              showAllMonths
-                ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
-                : "bg-[#090d16] border-slate-800 text-slate-400 hover:text-white"
-            }`}
-          >
-            {showAllMonths ? "Showing All Time" : "All"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const now = new Date();
+                setSelectedMonth(
+                  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
+                );
+                setShowAllMonths(false);
+              }}
+              className="rounded-xl px-3 py-2 text-xs font-medium bg-[#090d16] border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            >
+              This Month
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAllMonths((v) => !v)}
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition cursor-pointer ${
+                showAllMonths
+                  ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
+                  : "bg-[#090d16] border-slate-800 text-slate-400 hover:text-white"
+              }`}
+            >
+              {showAllMonths ? "Showing All Time" : "All"}
+            </button>
+          </div>
         </div>
 
         {/* Filters */}

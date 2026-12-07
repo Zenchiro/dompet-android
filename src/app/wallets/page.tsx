@@ -156,10 +156,14 @@ export default function WalletsPage() {
             return (
               <div
                 key={w.id}
-                className={`rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 flex flex-col justify-between gap-4 ${
+                className={`relative overflow-hidden rounded-2xl bg-[#0f1624] border border-slate-800/80 hover:border-slate-700/80 p-5 flex flex-col justify-between gap-4 transition ${
                   w.is_archived ? "opacity-55" : ""
                 }`}
               >
+                <div
+                  className="absolute inset-x-0 top-0 h-1 opacity-80"
+                  style={{ backgroundColor: w.color }}
+                />
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div

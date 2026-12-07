@@ -113,8 +113,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                     active
-                      ? "bg-slate-800/90 text-white border border-slate-700/60"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40"
+                      ? "bg-emerald-500/12 text-white border border-emerald-500/25 shadow-sm"
+                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 border border-transparent"
                   }`}
                 >
                   <Icon className={`h-4 w-4 ${active ? "text-emerald-400" : ""}`} />
@@ -177,7 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0c121e]/95 backdrop-blur-md border-t border-slate-800/80 px-2 py-1.5 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0c121e]/95 backdrop-blur-xl border-t border-slate-800/80 px-2 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] flex items-center justify-around">
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
@@ -186,7 +186,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               className={`flex flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-medium transition ${
-                active ? "text-emerald-400" : "text-slate-400 hover:text-slate-200"
+                active
+                  ? "text-emerald-400 bg-emerald-500/10"
+                  : "text-slate-400 hover:text-slate-200"
               }`}
             >
               <Icon className="h-5 w-5" />

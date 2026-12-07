@@ -184,15 +184,17 @@ export default function DashboardPage() {
           <>
             {/* KPI Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-2xl bg-gradient-to-br from-[#0f1928] to-[#0c1320] border border-slate-800/90 p-5">
-                <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="rounded-2xl bg-gradient-to-br from-emerald-500/15 via-[#0f1928] to-[#0c1320] border border-emerald-500/25 p-5 shadow-lg shadow-emerald-950/20">
+                <div className="flex items-center justify-between text-xs font-medium text-emerald-300/90">
                   <span>Total Net Worth</span>
-                  <WalletIcon className="h-4 w-4 text-emerald-400" />
+                  <div className="h-7 w-7 rounded-lg bg-emerald-500/15 flex items-center justify-center">
+                    <WalletIcon className="h-4 w-4 text-emerald-400" />
+                  </div>
                 </div>
-                <p className="mt-2 text-2xl font-bold text-white tracking-tight">
+                <p className="mt-2.5 text-2xl font-bold text-white tracking-tight tabular-nums">
                   {formatCurrency(netWorth, currency)}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-slate-400">
                   {includedWallets.length === activeWallets.length
                     ? `Across ${activeWallets.length} active wallets`
                     : `${includedWallets.length} of ${activeWallets.length} wallets included`}
@@ -202,9 +204,11 @@ export default function DashboardPage() {
               <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5">
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span>Monthly Income</span>
-                  <ArrowDownLeft className="h-4 w-4 text-emerald-400" />
+                  <div className="h-7 w-7 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+                    <ArrowDownLeft className="h-4 w-4 text-emerald-400" />
+                  </div>
                 </div>
-                <p className="mt-2 text-2xl font-bold text-emerald-400 tracking-tight">
+                <p className="mt-2.5 text-2xl font-bold text-emerald-400 tracking-tight tabular-nums">
                   +{formatCurrency(monthlyStats.income, currency)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">This month</p>
@@ -213,9 +217,11 @@ export default function DashboardPage() {
               <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5">
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span>Monthly Expense</span>
-                  <ArrowUpRight className="h-4 w-4 text-rose-400" />
+                  <div className="h-7 w-7 rounded-lg bg-rose-500/10 flex items-center justify-center">
+                    <ArrowUpRight className="h-4 w-4 text-rose-400" />
+                  </div>
                 </div>
-                <p className="mt-2 text-2xl font-bold text-rose-400 tracking-tight">
+                <p className="mt-2.5 text-2xl font-bold text-rose-400 tracking-tight tabular-nums">
                   -{formatCurrency(monthlyStats.expense, currency)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">This month</p>
@@ -224,10 +230,12 @@ export default function DashboardPage() {
               <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5">
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span>Net Cashflow</span>
-                  <TrendingUp className="h-4 w-4 text-sky-400" />
+                  <div className="h-7 w-7 rounded-lg bg-sky-500/10 flex items-center justify-center">
+                    <TrendingUp className="h-4 w-4 text-sky-400" />
+                  </div>
                 </div>
                 <p
-                  className={`mt-2 text-2xl font-bold tracking-tight ${
+                  className={`mt-2.5 text-2xl font-bold tracking-tight tabular-nums ${
                     monthlyStats.net >= 0 ? "text-white" : "text-rose-400"
                   }`}
                 >
@@ -235,7 +243,16 @@ export default function DashboardPage() {
                   {formatCurrency(monthlyStats.net, currency)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Savings rate: {monthlyStats.savingsRate}%
+                  Savings rate:{" "}
+                  <span
+                    className={
+                      monthlyStats.savingsRate >= 0
+                        ? "text-emerald-400 font-medium"
+                        : "text-rose-400 font-medium"
+                    }
+                  >
+                    {monthlyStats.savingsRate}%
+                  </span>
                 </p>
               </div>
             </div>
