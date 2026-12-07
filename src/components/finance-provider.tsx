@@ -84,6 +84,7 @@ interface FinanceContextValue extends FinanceState {
   deleteBudget: (id: string) => Promise<void>;
   updateCurrency: (currency: CurrencyCode) => Promise<void>;
   importCsv: (csvText: string) => Promise<number>;
+  importJson: (jsonText: string) => Promise<{ wallets: number; transactions: number; budgets: number }>;
   resetDemoData: () => void;
   resetAllData: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -1069,6 +1070,223 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
   );
 
+  const importJson = useCallback(
+    async (
+      jsonText: string
+    ): Promise<{ wallets: number; transactions: number; budgets: number }> => {
+      const parsed = JSON.parse(jsonText) as Partial<FinanceState>;
+      if (
+        !parsed ||
+        !Array.isArray(parsed.wallets) ||
+        !Array.isArray(parsed.transactions) ||
+        !Array.isArray(parsed.categories)
+      ) {
+        throw new Error("Invalid Dompet JSON backup file.");
+      }
+
+      const backupWallets = parsed.wallets;
+      const backupCategories = parsed.categories;
+      const backupTransactions = parsed.transactions;
+      const backupBudgets = Array.isArray(parsed.budgets) ? parsed.budgets : [];
+
+      if (isDemo) {
+        const iso = new Date().toISOString();
+        const nextState: FinanceState = {
+          profile: state.profile
+            ? {
+                ...state.profile,
+                currency: parsed.profile?.currency ?? state.profile.currency,
+                updated_at: iso,
+              }
+            : null,
+          wallets: backupWallets.map((w) => ({ ...w, user_id: DEMO_USER_ID })),
+          categories: backupCategories.map((c) => ({ ...c, user_id: DEMO_USER_ID })),
+          transactions: backupTransactions
+            .map((t) => ({ ...t, user_id: DEMO_USER_ID }))
+            .sort((a, b) => b.date.localeCompare(a.date)),
+          budgets: backupBudgets.map((b) => ({ ...b, user_id: DEMO_USER_ID })),
+        };
+        saveDemoState(nextState);
+        return {
+          wallets: nextState.wallets.length,
+          transactions: nextState.transactions.length,
+          budgets: nextState.budgets.length,
+        };
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to restore a JSON backup.");
+      }
+
+      setSyncStatus("syncing");
+
+      // 1. Map or create categories
+      const catIdMap = new Map<string, string>();
+      const existingCatByKey = new Map(
+        state.categories.map((c) => [`${c.type}:${c.name.trim().toLowerCase()}`, c.id])
+      );
+      const missingCats = backupCategories.filter((c) => {
+        const key = `${c.type}:${c.name.trim().toLowerCase()}`;
+        const existingId = existingCatByKey.get(key);
+        if (existingId) {
+          catIdMap.set(c.id, existingId);
+          return false;
+        }
+        return true;
+      });
+
+      if (missingCats.length > 0) {
+        const { data: insertedCats, error: cErr } = await supabase
+          .from("categories")
+          .insert(
+            missingCats.map((c) => ({
+              user_id: userId,
+              name: c.name,
+              type: c.type,
+              color: c.color || (c.type === "income" ? "#10b981" : "#f97316"),
+              icon: c.icon || "tag",
+            }))
+          )
+          .select("id, name, type");
+        if (cErr) {
+          setSyncStatus("error");
+          throw new Error(cErr.message || "Failed to restore categories");
+        }
+        for (const ic of insertedCats ?? []) {
+          existingCatByKey.set(`${ic.type}:${ic.name.trim().toLowerCase()}`, ic.id);
+        }
+        for (const mc of missingCats) {
+          const newId = existingCatByKey.get(`${mc.type}:${mc.name.trim().toLowerCase()}`);
+          if (newId) catIdMap.set(mc.id, newId);
+        }
+      }
+
+      // 2. Compute transaction net delta per backup wallet so initial balance stays exact
+      const txDeltaByWallet = new Map<string, number>();
+      for (const t of backupTransactions) {
+        if (t.type === "income") {
+          txDeltaByWallet.set(t.wallet_id, (txDeltaByWallet.get(t.wallet_id) ?? 0) + Number(t.amount));
+        } else if (t.type === "expense") {
+          txDeltaByWallet.set(t.wallet_id, (txDeltaByWallet.get(t.wallet_id) ?? 0) - Number(t.amount));
+        } else if (t.type === "transfer") {
+          txDeltaByWallet.set(t.wallet_id, (txDeltaByWallet.get(t.wallet_id) ?? 0) - Number(t.amount));
+          if (t.to_wallet_id) {
+            txDeltaByWallet.set(t.to_wallet_id, (txDeltaByWallet.get(t.to_wallet_id) ?? 0) + Number(t.amount));
+          }
+        }
+      }
+
+      // 3. Map or create wallets
+      const walletIdMap = new Map<string, string>();
+      const existingWalletByName = new Map(
+        state.wallets.map((w) => [w.name.trim().toLowerCase(), w.id])
+      );
+      const missingWallets = backupWallets.filter((w) => {
+        const key = w.name.trim().toLowerCase();
+        const existingId = existingWalletByName.get(key);
+        if (existingId) {
+          walletIdMap.set(w.id, existingId);
+          return false;
+        }
+        return true;
+      });
+
+      if (missingWallets.length > 0) {
+        const { data: insertedWallets, error: wErr } = await supabase
+          .from("wallets")
+          .insert(
+            missingWallets.map((w) => ({
+              user_id: userId,
+              name: w.name,
+              type: w.type,
+              balance: Number(w.balance) - (txDeltaByWallet.get(w.id) ?? 0),
+              color: w.color || "#10b981",
+              icon: w.icon || w.type,
+              is_archived: w.is_archived ?? false,
+              include_in_net_worth: w.include_in_net_worth ?? true,
+            }))
+          )
+          .select("id, name");
+        if (wErr) {
+          setSyncStatus("error");
+          throw new Error(wErr.message || "Failed to restore wallets");
+        }
+        for (const iw of insertedWallets ?? []) {
+          existingWalletByName.set(iw.name.trim().toLowerCase(), iw.id);
+        }
+        for (const mw of missingWallets) {
+          const newId = existingWalletByName.get(mw.name.trim().toLowerCase());
+          if (newId) walletIdMap.set(mw.id, newId);
+        }
+      }
+
+      const fallbackWalletId =
+        state.wallets[0]?.id ?? Array.from(walletIdMap.values())[0];
+
+      // 4. Batch insert transactions
+      const txPayloads = backupTransactions
+        .map((t) => {
+          const wId = walletIdMap.get(t.wallet_id) ?? fallbackWalletId;
+          if (!wId) return null;
+          return {
+            user_id: userId,
+            type: t.type,
+            amount: Number(t.amount),
+            wallet_id: wId,
+            to_wallet_id: t.to_wallet_id ? walletIdMap.get(t.to_wallet_id) ?? null : null,
+            category_id: t.category_id ? catIdMap.get(t.category_id) ?? null : null,
+            note: t.note ?? "",
+            date: t.date,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      const CHUNK_SIZE = 200;
+      for (let i = 0; i < txPayloads.length; i += CHUNK_SIZE) {
+        const { error: txErr } = await supabase
+          .from("transactions")
+          .insert(txPayloads.slice(i, i + CHUNK_SIZE));
+        if (txErr) {
+          setSyncStatus("error");
+          throw new Error(txErr.message || "Failed to restore transactions");
+        }
+      }
+
+      // 5. Upsert budgets
+      const budgetPayloads = backupBudgets
+        .map((b) => {
+          const cId = catIdMap.get(b.category_id);
+          if (!cId) return null;
+          return {
+            user_id: userId,
+            category_id: cId,
+            month: b.month,
+            amount: Number(b.amount),
+            updated_at: new Date().toISOString(),
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      if (budgetPayloads.length > 0) {
+        const { error: bErr } = await supabase
+          .from("budgets")
+          .upsert(budgetPayloads, { onConflict: "user_id,category_id,month" });
+        if (bErr) {
+          setSyncStatus("error");
+          throw new Error(bErr.message || "Failed to restore budgets");
+        }
+      }
+
+      await fetchSupabaseData();
+      return {
+        wallets: missingWallets.length,
+        transactions: txPayloads.length,
+        budgets: budgetPayloads.length,
+      };
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
   const resetDemoData = useCallback(() => {
     if (!isDemo) return;
     const fresh = createInitialDemoState();
@@ -1172,6 +1390,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         deleteBudget,
         updateCurrency,
         importCsv,
+        importJson,
         resetDemoData,
         resetAllData,
         signOut,

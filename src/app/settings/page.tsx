@@ -39,12 +39,14 @@ export default function SettingsPage() {
     lastSyncedAt,
     updateCurrency,
     importCsv,
+    importJson,
     resetDemoData,
     resetAllData,
     signOut,
   } = useFinance();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const jsonInputRef = useRef<HTMLInputElement | null>(null);
   const [importing, setImporting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -138,6 +140,26 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleImportJson(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setStatusMsg(null);
+    setErrorMsg(null);
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const res = await importJson(text);
+      setStatusMsg(
+        `Restored ${res.transactions} transactions, ${res.wallets} wallets, and ${res.budgets} budgets from JSON backup.`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to import JSON backup.");
+    } finally {
+      setImporting(false);
+      e.target.value = "";
+    }
+  }
+
   return (
     <AppShell>
       <div className="space-y-6 max-w-3xl">
@@ -225,6 +247,23 @@ export default function SettingsPage() {
               type="file"
               accept=".csv,text/csv"
               onChange={handleImportCsv}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              disabled={importing}
+              onClick={() => jsonInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-50 border border-sky-500/30 px-4 py-2.5 text-sm font-medium text-sky-300 transition cursor-pointer"
+            >
+              <Upload className="h-4 w-4" />
+              {importing ? "Restoring..." : "Import JSON Backup"}
+            </button>
+            <input
+              ref={jsonInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportJson}
               className="hidden"
             />
           </div>
@@ -322,24 +361,51 @@ export default function SettingsPage() {
             </button>
 
             {lastAutoBackup && (
-              <button
-                type="button"
-                onClick={() => {
-                  const stamp = lastAutoBackup.savedAt
-                    .slice(0, 19)
-                    .replace(/[T:]/g, "-");
-                  downloadTextFile(
-                    `dompet-pre-reset-backup-${stamp}.json`,
-                    lastAutoBackup.json,
-                    "application/json"
-                  );
-                }}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-700 px-4 py-2.5 text-xs font-medium text-slate-300 transition cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5 text-emerald-400" />
-                Download Last Auto-Backup (
-                {new Date(lastAutoBackup.savedAt).toLocaleString()})
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const stamp = lastAutoBackup.savedAt
+                      .slice(0, 19)
+                      .replace(/[T:]/g, "-");
+                    downloadTextFile(
+                      `dompet-pre-reset-backup-${stamp}.json`,
+                      lastAutoBackup.json,
+                      "application/json"
+                    );
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-700 px-4 py-2.5 text-xs font-medium text-slate-300 transition cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-400" />
+                  Download Last Auto-Backup (
+                  {new Date(lastAutoBackup.savedAt).toLocaleString()})
+                </button>
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={async () => {
+                    setStatusMsg(null);
+                    setErrorMsg(null);
+                    setImporting(true);
+                    try {
+                      const res = await importJson(lastAutoBackup.json);
+                      setStatusMsg(
+                        `Restored ${res.transactions} transactions and ${res.budgets} budgets from last auto-backup.`
+                      );
+                    } catch (err) {
+                      setErrorMsg(
+                        err instanceof Error ? err.message : "Failed to restore backup."
+                      );
+                    } finally {
+                      setImporting(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 border border-emerald-500/30 px-4 py-2.5 text-xs font-medium text-emerald-300 transition cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {importing ? "Restoring..." : "Restore Last Auto-Backup"}
+                </button>
+              </>
             )}
           </div>
         </section>
