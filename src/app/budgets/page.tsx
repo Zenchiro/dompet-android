@@ -1,0 +1,288 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { Plus, Trash2, X } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { useFinance } from "@/components/finance-provider";
+import { formatCurrency } from "@/lib/currency";
+
+export default function BudgetsPage() {
+  const { budgets, categories, transactions, currency, upsertBudget, deleteBudget } =
+    useFinance();
+
+  const [month, setMonth] = useState("");
+
+  React.useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const d = new Date();
+      setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [categoryId, setCategoryId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.type === "expense"),
+    [categories]
+  );
+
+  const catMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
+  const spentByCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const t of transactions) {
+      if (t.type === "expense" && t.date.startsWith(month) && t.category_id) {
+        map.set(t.category_id, (map.get(t.category_id) ?? 0) + t.amount);
+      }
+    }
+    return map;
+  }, [transactions, month]);
+
+  const monthBudgets = useMemo(
+    () =>
+      budgets
+        .filter((b) => b.month === month)
+        .map((b) => {
+          const spent = spentByCategory.get(b.category_id) ?? 0;
+          const pct = Math.round((spent / b.amount) * 100);
+          const cat = catMap.get(b.category_id);
+          return { ...b, spent, pct, category: cat };
+        })
+        .sort((a, b) => b.pct - a.pct),
+    [budgets, month, spentByCategory, catMap]
+  );
+
+  const totalBudgeted = monthBudgets.reduce((s, b) => s + b.amount, 0);
+  const totalSpent = monthBudgets.reduce((s, b) => s + b.spent, 0);
+  const totalPct = totalBudgeted > 0 ? Math.round((totalSpent / totalBudgeted) * 100) : 0;
+
+  function openNew() {
+    setCategoryId(expenseCategories[0]?.id ?? "");
+    setAmount("");
+    setError(null);
+    setModalOpen(true);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const num = Number(amount);
+    if (!categoryId || !Number.isFinite(num) || num <= 0) return;
+    setError(null);
+    setSaving(true);
+    try {
+      await upsertBudget(categoryId, month, num);
+      setModalOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save budget");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">Budgets</h1>
+            <p className="text-sm text-slate-400">
+              Track monthly spending limits per category
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className="rounded-xl bg-[#0f1624] border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+            />
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-4 py-2 text-sm transition cursor-pointer"
+            >
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+              Set Budget
+            </button>
+          </div>
+        </div>
+
+        {/* Overall Summary */}
+        <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-400">Total Monthly Budget</p>
+              <p className="text-xl font-bold text-white font-mono mt-0.5">
+                {formatCurrency(totalSpent, currency)}{" "}
+                <span className="text-sm font-normal text-slate-400">
+                  / {formatCurrency(totalBudgeted, currency)}
+                </span>
+              </p>
+            </div>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                totalPct > 100
+                  ? "bg-rose-500/15 text-rose-300"
+                  : totalPct >= 80
+                  ? "bg-amber-500/15 text-amber-300"
+                  : "bg-emerald-500/15 text-emerald-300"
+              }`}
+            >
+              {totalPct}% used
+            </span>
+          </div>
+          <div className="h-2.5 w-full rounded-full bg-[#090d16] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                totalPct > 100
+                  ? "bg-rose-500"
+                  : totalPct >= 80
+                  ? "bg-amber-500"
+                  : "bg-emerald-500"
+              }`}
+              style={{ width: `${Math.min(100, totalPct)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Category Budgets */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {monthBudgets.map((b) => {
+            const over = b.pct > 100;
+            const warn = b.pct >= 80 && !over;
+            return (
+              <div
+                key={b.id}
+                className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="h-3 w-3 rounded-full"
+                      style={{ backgroundColor: b.category?.color ?? "#64748b" }}
+                    />
+                    <span className="text-sm font-semibold text-white">
+                      {b.category?.name ?? "Category"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                        over
+                          ? "bg-rose-500/15 text-rose-300"
+                          : warn
+                          ? "bg-amber-500/15 text-amber-300"
+                          : "bg-emerald-500/15 text-emerald-300"
+                      }`}
+                    >
+                      {over ? "Over Budget" : warn ? "Near Limit" : "On Track"} ({b.pct}%)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => deleteBudget(b.id)}
+                      className="rounded-lg p-1 text-slate-400 hover:text-rose-400 hover:bg-slate-800"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="h-2 w-full rounded-full bg-[#090d16] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      over ? "bg-rose-500" : warn ? "bg-amber-500" : "bg-emerald-500"
+                    }`}
+                    style={{ width: `${Math.min(100, b.pct)}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
+                  <span>Spent: {formatCurrency(b.spent, currency)}</span>
+                  <span>Limit: {formatCurrency(b.amount, currency)}</span>
+                </div>
+              </div>
+            );
+          })}
+
+          {monthBudgets.length === 0 && (
+            <div className="md:col-span-2 rounded-2xl bg-[#0f1624] border border-slate-800/80 py-12 text-center text-sm text-slate-500">
+              No budgets set for {month}. Click &ldquo;Set Budget&rdquo; to add one.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-white">Set Category Budget</h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="text-xs font-medium text-slate-400">Category</label>
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="mt-1 w-full rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+                >
+                  {expenseCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-slate-400">
+                  Monthly Limit ({month})
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="any"
+                  required
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="2000000"
+                  className="mt-1 w-full rounded-xl bg-[#090d16] border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {error && (
+                <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 text-sm transition cursor-pointer"
+              >
+                {saving ? "Saving..." : "Save Budget"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}

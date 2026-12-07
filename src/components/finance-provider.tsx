@@ -1,0 +1,751 @@
+"use client";
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createInitialDemoState, DEMO_USER_ID } from "@/lib/demo-data";
+import { parseTransactionsCsv } from "@/lib/csv";
+import type {
+  Budget,
+  Category,
+  CategoryType,
+  CurrencyCode,
+  FinanceState,
+  Transaction,
+  TransactionType,
+  Wallet,
+  WalletType,
+} from "@/lib/types";
+
+const DEMO_STORAGE_KEY = "dompet_demo_state_v1";
+
+function generateId(prefix: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export type SyncStatus = "synced" | "syncing" | "demo" | "offline" | "error";
+
+export interface TransactionInput {
+  type: TransactionType;
+  amount: number;
+  wallet_id: string;
+  to_wallet_id?: string | null;
+  category_id?: string | null;
+  note: string;
+  date: string;
+}
+
+export interface WalletInput {
+  name: string;
+  type: WalletType;
+  balance: number;
+  color: string;
+  icon: string;
+}
+
+interface FinanceContextValue extends FinanceState {
+  loading: boolean;
+  isDemo: boolean;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  currency: CurrencyCode;
+  userId: string | null;
+  quickAddOpen: boolean;
+  setQuickAddOpen: (open: boolean) => void;
+  refreshData: () => Promise<void>;
+  addTransaction: (input: TransactionInput) => Promise<void>;
+  updateTransaction: (id: string, input: TransactionInput) => Promise<void>;
+  deleteTransaction: (id: string) => Promise<void>;
+  addWallet: (input: WalletInput) => Promise<void>;
+  updateWallet: (id: string, patch: Partial<WalletInput> & { is_archived?: boolean }) => Promise<void>;
+  deleteWallet: (id: string) => Promise<void>;
+  addCategory: (name: string, type: CategoryType, color: string) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
+  upsertBudget: (categoryId: string, month: string, amount: number) => Promise<void>;
+  deleteBudget: (id: string) => Promise<void>;
+  updateCurrency: (currency: CurrencyCode) => Promise<void>;
+  importCsv: (csvText: string) => Promise<number>;
+  resetDemoData: () => void;
+  signOut: () => Promise<void>;
+}
+
+const FinanceContext = createContext<FinanceContextValue | null>(null);
+
+function applyTransactionToWallets(
+  wallets: Wallet[],
+  tx: Pick<Transaction, "type" | "amount" | "wallet_id" | "to_wallet_id">,
+  direction: 1 | -1
+): Wallet[] {
+  const delta = tx.amount * direction;
+  return wallets.map((w) => {
+    if (tx.type === "income" && w.id === tx.wallet_id) {
+      return { ...w, balance: w.balance + delta };
+    }
+    if (tx.type === "expense" && w.id === tx.wallet_id) {
+      return { ...w, balance: w.balance - delta };
+    }
+    if (tx.type === "transfer") {
+      if (w.id === tx.wallet_id) {
+        return { ...w, balance: w.balance - delta };
+      }
+      if (tx.to_wallet_id && w.id === tx.to_wallet_id) {
+        return { ...w, balance: w.balance + delta };
+      }
+    }
+    return w;
+  });
+}
+
+export function FinanceProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
+  const isDemo = !isSupabaseConfigured() || !supabase;
+
+  const [state, setState] = useState<FinanceState>({
+    profile: null,
+    wallets: [],
+    categories: [],
+    transactions: [],
+    budgets: [],
+  });
+  const [userId, setUserId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(isDemo ? "demo" : "syncing");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+
+  const saveDemoState = useCallback((next: FinanceState) => {
+    setState(next);
+    try {
+      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
+  const fetchSupabaseData = useCallback(async () => {
+    if (!supabase) return;
+    setSyncStatus("syncing");
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        setUserId(null);
+        setLoading(false);
+        return;
+      }
+
+      setUserId(user.id);
+
+      const [profileRes, walletsRes, categoriesRes, txRes, budgetsRes] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+        supabase.from("wallets").select("*").eq("user_id", user.id).order("created_at", { ascending: true }),
+        supabase.from("categories").select("*").eq("user_id", user.id).order("name", { ascending: true }),
+        supabase
+          .from("transactions")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false }),
+        supabase.from("budgets").select("*").eq("user_id", user.id),
+      ]);
+
+      setState({
+        profile: profileRes.data ?? null,
+        wallets: (walletsRes.data ?? []).map((w) => ({ ...w, balance: Number(w.balance) })),
+        categories: categoriesRes.data ?? [],
+        transactions: (txRes.data ?? []).map((t) => ({ ...t, amount: Number(t.amount) })),
+        budgets: (budgetsRes.data ?? []).map((b) => ({ ...b, amount: Number(b.amount) })),
+      });
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
+    } catch {
+      setSyncStatus("error");
+    } finally {
+      setLoading(false);
+    }
+  }, [supabase]);
+
+  // Initial load
+  useEffect(() => {
+    if (isDemo) {
+      const id = requestAnimationFrame(() => {
+        try {
+          const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+          if (raw) {
+            setState(JSON.parse(raw));
+          } else {
+            const initial = createInitialDemoState();
+            localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(initial));
+            setState(initial);
+          }
+        } catch {
+          setState(createInitialDemoState());
+        }
+        setUserId(DEMO_USER_ID);
+        setSyncStatus("demo");
+        setLoading(false);
+      });
+      return () => cancelAnimationFrame(id);
+    }
+
+    const id = requestAnimationFrame(() => {
+      fetchSupabaseData();
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      fetchSupabaseData();
+    });
+
+    return () => {
+      cancelAnimationFrame(id);
+      subscription.unsubscribe();
+    };
+  }, [isDemo, fetchSupabaseData, supabase]);
+
+  // Supabase Realtime multi-device sync
+  useEffect(() => {
+    if (isDemo || !supabase || !userId) return;
+
+    const channel = supabase
+      .channel(`dompet-sync-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, () => {
+        fetchSupabaseData();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "transactions" }, () => {
+        fetchSupabaseData();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "categories" }, () => {
+        fetchSupabaseData();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "budgets" }, () => {
+        fetchSupabaseData();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => {
+        fetchSupabaseData();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isDemo, supabase, userId, fetchSupabaseData]);
+
+  // Register PWA Service Worker
+  useEffect(() => {
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, []);
+
+  const addTransaction = useCallback(
+    async (input: TransactionInput) => {
+      if (isDemo) {
+        const iso = new Date().toISOString();
+        const tx: Transaction = {
+          id: generateId("t"),
+          user_id: DEMO_USER_ID,
+          type: input.type,
+          amount: input.amount,
+          wallet_id: input.wallet_id,
+          to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
+          category_id: input.type === "transfer" ? null : input.category_id ?? null,
+          note: input.note,
+          date: input.date,
+          created_at: iso,
+          updated_at: iso,
+        };
+        const nextWallets = applyTransactionToWallets(state.wallets, tx, 1);
+        saveDemoState({
+          ...state,
+          wallets: nextWallets,
+          transactions: [tx, ...state.transactions].sort((a, b) => b.date.localeCompare(a.date)),
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase.from("transactions").insert({
+        user_id: userId,
+        type: input.type,
+        amount: input.amount,
+        wallet_id: input.wallet_id,
+        to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
+        category_id: input.type === "transfer" ? null : input.category_id ?? null,
+        note: input.note,
+        date: input.date,
+      });
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const updateTransaction = useCallback(
+    async (id: string, input: TransactionInput) => {
+      if (isDemo) {
+        const existing = state.transactions.find((t) => t.id === id);
+        if (!existing) return;
+        const revertedWallets = applyTransactionToWallets(state.wallets, existing, -1);
+        const updatedTx: Transaction = {
+          ...existing,
+          type: input.type,
+          amount: input.amount,
+          wallet_id: input.wallet_id,
+          to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
+          category_id: input.type === "transfer" ? null : input.category_id ?? null,
+          note: input.note,
+          date: input.date,
+          updated_at: new Date().toISOString(),
+        };
+        const nextWallets = applyTransactionToWallets(revertedWallets, updatedTx, 1);
+        saveDemoState({
+          ...state,
+          wallets: nextWallets,
+          transactions: state.transactions
+            .map((t) => (t.id === id ? updatedTx : t))
+            .sort((a, b) => b.date.localeCompare(a.date)),
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase
+        .from("transactions")
+        .update({
+          type: input.type,
+          amount: input.amount,
+          wallet_id: input.wallet_id,
+          to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
+          category_id: input.type === "transfer" ? null : input.category_id ?? null,
+          note: input.note,
+          date: input.date,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .eq("user_id", userId);
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const deleteTransaction = useCallback(
+    async (id: string) => {
+      if (isDemo) {
+        const existing = state.transactions.find((t) => t.id === id);
+        if (!existing) return;
+        const nextWallets = applyTransactionToWallets(state.wallets, existing, -1);
+        saveDemoState({
+          ...state,
+          wallets: nextWallets,
+          transactions: state.transactions.filter((t) => t.id !== id),
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase
+        .from("transactions")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", userId);
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const addWallet = useCallback(
+    async (input: WalletInput) => {
+      if (isDemo) {
+        const iso = new Date().toISOString();
+        const wallet: Wallet = {
+          id: generateId("w"),
+          user_id: DEMO_USER_ID,
+          ...input,
+          is_archived: false,
+          created_at: iso,
+          updated_at: iso,
+        };
+        saveDemoState({ ...state, wallets: [...state.wallets, wallet] });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase.from("wallets").insert({
+        user_id: userId,
+        ...input,
+      });
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const updateWallet = useCallback(
+    async (id: string, patch: Partial<WalletInput> & { is_archived?: boolean }) => {
+      if (isDemo) {
+        saveDemoState({
+          ...state,
+          wallets: state.wallets.map((w) =>
+            w.id === id ? { ...w, ...patch, updated_at: new Date().toISOString() } : w
+          ),
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase
+        .from("wallets")
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("user_id", userId);
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const deleteWallet = useCallback(
+    async (id: string) => {
+      if (isDemo) {
+        saveDemoState({
+          ...state,
+          wallets: state.wallets.filter((w) => w.id !== id),
+          transactions: state.transactions.filter(
+            (t) => t.wallet_id !== id && t.to_wallet_id !== id
+          ),
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase.from("wallets").delete().eq("id", id).eq("user_id", userId);
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const addCategory = useCallback(
+    async (name: string, type: CategoryType, color: string) => {
+      if (isDemo) {
+        const cat: Category = {
+          id: generateId("c"),
+          user_id: DEMO_USER_ID,
+          name,
+          type,
+          color,
+          icon: "tag",
+          created_at: new Date().toISOString(),
+        };
+        saveDemoState({ ...state, categories: [...state.categories, cat] });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase.from("categories").insert({
+        user_id: userId,
+        name,
+        type,
+        color,
+        icon: "tag",
+      });
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const deleteCategory = useCallback(
+    async (id: string) => {
+      if (isDemo) {
+        saveDemoState({
+          ...state,
+          categories: state.categories.filter((c) => c.id !== id),
+          budgets: state.budgets.filter((b) => b.category_id !== id),
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase
+        .from("categories")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", userId);
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const upsertBudget = useCallback(
+    async (categoryId: string, month: string, amount: number) => {
+      if (isDemo) {
+        const existing = state.budgets.find(
+          (b) => b.category_id === categoryId && b.month === month
+        );
+        const iso = new Date().toISOString();
+        const budgets = existing
+          ? state.budgets.map((b) =>
+              b.id === existing.id ? { ...b, amount, updated_at: iso } : b
+            )
+          : [
+              ...state.budgets,
+              {
+                id: generateId("b"),
+                user_id: DEMO_USER_ID,
+                category_id: categoryId,
+                month,
+                amount,
+                created_at: iso,
+                updated_at: iso,
+              } satisfies Budget,
+            ];
+        saveDemoState({ ...state, budgets });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase.from("budgets").upsert(
+        {
+          user_id: userId,
+          category_id: categoryId,
+          month,
+          amount,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,category_id,month" }
+      );
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const deleteBudget = useCallback(
+    async (id: string) => {
+      if (isDemo) {
+        saveDemoState({
+          ...state,
+          budgets: state.budgets.filter((b) => b.id !== id),
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase.from("budgets").delete().eq("id", id).eq("user_id", userId);
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const updateCurrency = useCallback(
+    async (currency: CurrencyCode) => {
+      if (isDemo) {
+        if (!state.profile) return;
+        saveDemoState({
+          ...state,
+          profile: {
+            ...state.profile,
+            currency,
+            updated_at: new Date().toISOString(),
+          },
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to add a transaction.");
+      }
+      setSyncStatus("syncing");
+      const { error } = await supabase
+        .from("profiles")
+        .update({ currency, updated_at: new Date().toISOString() })
+        .eq("id", userId);
+      if (error) {
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      await fetchSupabaseData();
+    },
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+  );
+
+  const importCsv = useCallback(
+    async (csvText: string): Promise<number> => {
+      const rows = parseTransactionsCsv(csvText);
+      if (rows.length === 0) return 0;
+
+      const defaultWallet = state.wallets[0];
+      if (!defaultWallet) {
+        throw new Error("Create at least one wallet before importing transactions.");
+      }
+
+      const walletByName = new Map(
+        state.wallets.map((w) => [w.name.toLowerCase(), w.id])
+      );
+      const catByName = new Map(
+        state.categories.map((c) => [c.name.toLowerCase(), c.id])
+      );
+
+      let imported = 0;
+      for (const row of rows) {
+        const walletId = walletByName.get(row.walletName.toLowerCase()) ?? defaultWallet.id;
+        const toWalletId = row.toWalletName
+          ? walletByName.get(row.toWalletName.toLowerCase()) ?? null
+          : null;
+        const categoryId = row.categoryName
+          ? catByName.get(row.categoryName.toLowerCase()) ?? null
+          : null;
+
+        await addTransaction({
+          type: row.type,
+          amount: row.amount,
+          wallet_id: walletId,
+          to_wallet_id: toWalletId,
+          category_id: categoryId,
+          note: row.note,
+          date: row.date,
+        });
+        imported++;
+      }
+      return imported;
+    },
+    [state.wallets, state.categories, addTransaction]
+  );
+
+  const resetDemoData = useCallback(() => {
+    if (!isDemo) return;
+    const fresh = createInitialDemoState();
+    saveDemoState(fresh);
+  }, [isDemo, saveDemoState]);
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }, [supabase, router]);
+
+  const currency: CurrencyCode = state.profile?.currency ?? "IDR";
+
+  return (
+    <FinanceContext.Provider
+      value={{
+        ...state,
+        loading,
+        isDemo,
+        syncStatus,
+        lastSyncedAt,
+        currency,
+        userId,
+        quickAddOpen,
+        setQuickAddOpen,
+        refreshData: fetchSupabaseData,
+        addTransaction,
+        updateTransaction,
+        deleteTransaction,
+        addWallet,
+        updateWallet,
+        deleteWallet,
+        addCategory,
+        deleteCategory,
+        upsertBudget,
+        deleteBudget,
+        updateCurrency,
+        importCsv,
+        resetDemoData,
+        signOut,
+      }}
+    >
+      {children}
+    </FinanceContext.Provider>
+  );
+}
+
+export function useFinance() {
+  const ctx = useContext(FinanceContext);
+  if (!ctx) {
+    throw new Error("useFinance must be used inside FinanceProvider");
+  }
+  return ctx;
+}
