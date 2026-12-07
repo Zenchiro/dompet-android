@@ -13,7 +13,11 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createInitialDemoState, DEMO_USER_ID } from "@/lib/demo-data";
-import { parseTransactionsCsv } from "@/lib/csv";
+import {
+  downloadTextFile,
+  exportStateToJson,
+  parseTransactionsCsv,
+} from "@/lib/csv";
 import type {
   Budget,
   Category,
@@ -28,6 +32,7 @@ import type {
 
 const DEMO_STORAGE_KEY = "dompet_demo_state_v1";
 const CLOUD_CACHE_KEY = "dompet_cloud_cache_v1";
+export const LAST_RESET_BACKUP_KEY = "dompet_last_reset_backup_v1";
 
 function generateId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -80,6 +85,7 @@ interface FinanceContextValue extends FinanceState {
   updateCurrency: (currency: CurrencyCode) => Promise<void>;
   importCsv: (csvText: string) => Promise<number>;
   resetDemoData: () => void;
+  resetAllData: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -1069,6 +1075,69 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     saveDemoState(fresh);
   }, [isDemo, saveDemoState]);
 
+  const resetAllData = useCallback(async () => {
+    const iso = new Date().toISOString();
+    const stamp = iso.slice(0, 19).replace(/[T:]/g, "-");
+    const backupJson = exportStateToJson({
+      profile: state.profile,
+      wallets: state.wallets,
+      categories: state.categories,
+      transactions: state.transactions,
+      budgets: state.budgets,
+    });
+
+    try {
+      localStorage.setItem(
+        LAST_RESET_BACKUP_KEY,
+        JSON.stringify({ savedAt: iso, json: backupJson })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    downloadTextFile(
+      `dompet-pre-reset-backup-${stamp}.json`,
+      backupJson,
+      "application/json"
+    );
+
+    if (isDemo) {
+      const fresh = createInitialDemoState();
+      saveDemoState(fresh);
+      return;
+    }
+
+    if (!supabase || !userId) {
+      throw new Error("You must be signed in to reset data.");
+    }
+
+    setSyncStatus("syncing");
+    const [txRes, budgetRes, walletRes] = await Promise.all([
+      supabase.from("transactions").delete().eq("user_id", userId),
+      supabase.from("budgets").delete().eq("user_id", userId),
+      supabase.from("wallets").delete().eq("user_id", userId),
+    ]);
+
+    const err = txRes.error || budgetRes.error || walletRes.error;
+    if (err) {
+      setSyncStatus("error");
+      throw new Error(err.message || "Failed to reset data");
+    }
+
+    const clearedState: FinanceState = {
+      profile: state.profile,
+      wallets: [],
+      categories: state.categories,
+      transactions: [],
+      budgets: [],
+    };
+    setState(clearedState);
+    saveCloudCache(userId, clearedState);
+    lastSyncMsRef.current = Date.now();
+    setSyncStatus("synced");
+    setLastSyncedAt(new Date().toISOString());
+  }, [isDemo, state, saveDemoState, supabase, userId, saveCloudCache]);
+
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -1104,6 +1173,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         updateCurrency,
         importCsv,
         resetDemoData,
+        resetAllData,
         signOut,
       }}
     >

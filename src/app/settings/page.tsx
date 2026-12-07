@@ -3,16 +3,22 @@
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Cloud,
   Download,
   FileJson,
   FileSpreadsheet,
   LogOut,
   RotateCcw,
+  Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useFinance } from "@/components/finance-provider";
+import {
+  LAST_RESET_BACKUP_KEY,
+  useFinance,
+} from "@/components/finance-provider";
 import { CURRENCIES, formatCurrency } from "@/lib/currency";
 import {
   downloadTextFile,
@@ -34,6 +40,7 @@ export default function SettingsPage() {
     updateCurrency,
     importCsv,
     resetDemoData,
+    resetAllData,
     signOut,
   } = useFinance();
 
@@ -41,6 +48,53 @@ export default function SettingsPage() {
   const [importing, setImporting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const [lastAutoBackup, setLastAutoBackup] = useState<{
+    savedAt: string;
+    json: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      try {
+        const raw = localStorage.getItem(LAST_RESET_BACKUP_KEY);
+        if (raw) {
+          setLastAutoBackup(JSON.parse(raw));
+        }
+      } catch {
+        // Ignore corrupt backup
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  async function handleConfirmReset(e: React.FormEvent) {
+    e.preventDefault();
+    if (resetConfirmText.trim().toUpperCase() !== "RESET") return;
+    setStatusMsg(null);
+    setErrorMsg(null);
+    setResetting(true);
+    try {
+      await resetAllData();
+      try {
+        const raw = localStorage.getItem(LAST_RESET_BACKUP_KEY);
+        if (raw) setLastAutoBackup(JSON.parse(raw));
+      } catch {
+        // Ignore
+      }
+      setResetModalOpen(false);
+      setResetConfirmText("");
+      setStatusMsg(
+        "All wallets, transactions, and budgets have been reset. A local backup was saved automatically."
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to reset data.");
+    } finally {
+      setResetting(false);
+    }
+  }
 
   async function handleCurrencyChange(next: CurrencyCode) {
     setStatusMsg(null);
@@ -241,7 +295,116 @@ export default function SettingsPage() {
             </div>
           )}
         </section>
+
+        {/* Danger Zone / Reset Data */}
+        <section className="rounded-2xl bg-[#0f1624] border border-rose-500/25 p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-rose-400" />
+            <h2 className="text-base font-semibold text-white">Reset Data</h2>
+          </div>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Wipe all wallets, transactions, and budgets to start fresh or test a new import.
+            Before deleting, Dompet automatically downloads a JSON backup and stores a
+            recovery snapshot locally.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setResetConfirmText("");
+                setResetModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 px-4 py-2.5 text-sm font-medium text-rose-300 transition cursor-pointer"
+            >
+              <Trash2 className="h-4 w-4" />
+              Reset All Data
+            </button>
+
+            {lastAutoBackup && (
+              <button
+                type="button"
+                onClick={() => {
+                  const stamp = lastAutoBackup.savedAt
+                    .slice(0, 19)
+                    .replace(/[T:]/g, "-");
+                  downloadTextFile(
+                    `dompet-pre-reset-backup-${stamp}.json`,
+                    lastAutoBackup.json,
+                    "application/json"
+                  );
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-700 px-4 py-2.5 text-xs font-medium text-slate-300 transition cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-emerald-400" />
+                Download Last Auto-Backup (
+                {new Date(lastAutoBackup.savedAt).toLocaleString()})
+              </button>
+            )}
+          </div>
+        </section>
       </div>
+
+      {resetModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-rose-500/30 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-rose-400">
+                <AlertTriangle className="h-5 w-5" />
+                <h2 className="text-lg font-semibold text-white">Confirm Data Reset</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetModalOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              This will automatically save a local JSON backup first, then delete all your{" "}
+              <strong>wallets, transactions, and budgets</strong>. Your profile and categories
+              will remain intact.
+            </p>
+
+            <form onSubmit={handleConfirmReset} className="space-y-4">
+              <div>
+                <label className="text-xs font-medium text-slate-400">
+                  Type <code className="text-rose-300 font-bold">RESET</code> to confirm
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={resetConfirmText}
+                  onChange={(e) => setResetConfirmText(e.target.value)}
+                  placeholder="RESET"
+                  className="mt-1.5 w-full rounded-xl bg-[#090d16] border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-rose-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setResetModalOpen(false)}
+                  className="flex-1 rounded-xl bg-slate-800 hover:bg-slate-700 py-2.5 text-sm font-medium text-slate-200 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    resetting || resetConfirmText.trim().toUpperCase() !== "RESET"
+                  }
+                  className="flex-1 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-40 py-2.5 text-sm font-semibold text-white transition cursor-pointer"
+                >
+                  {resetting ? "Backing up & resetting..." : "Backup & Reset"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
