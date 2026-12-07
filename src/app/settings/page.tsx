@@ -38,6 +38,7 @@ export default function SettingsPage() {
   } = useFinance();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importing, setImporting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -70,6 +71,7 @@ export default function SettingsPage() {
     if (!file) return;
     setStatusMsg(null);
     setErrorMsg(null);
+    setImporting(true);
     try {
       const text = await file.text();
       const count = await importCsv(text);
@@ -77,6 +79,7 @@ export default function SettingsPage() {
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to import CSV.");
     } finally {
+      setImporting(false);
       e.target.value = "";
     }
   }
@@ -156,11 +159,12 @@ export default function SettingsPage() {
 
             <button
               type="button"
+              disabled={importing}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 px-4 py-2.5 text-sm font-medium text-emerald-300 transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 border border-emerald-500/30 px-4 py-2.5 text-sm font-medium text-emerald-300 transition cursor-pointer"
             >
               <Upload className="h-4 w-4" />
-              Import CSV
+              {importing ? "Importing..." : "Import CSV"}
             </button>
             <input
               ref={fileInputRef}

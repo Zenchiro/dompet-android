@@ -655,29 +655,219 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const rows = parseTransactionsCsv(csvText);
       if (rows.length === 0) return 0;
 
-      const defaultWallet = state.wallets[0];
-      if (!defaultWallet) {
-        throw new Error("Create at least one wallet before importing transactions.");
+      const inferWalletType = (name: string): WalletType => {
+        const lower = name.toLowerCase();
+        if (lower.includes("cash")) return "cash";
+        if (
+          lower.includes("gopay") ||
+          lower.includes("dana") ||
+          lower.includes("shopee") ||
+          lower.includes("paypal") ||
+          lower.includes("e-money") ||
+          lower.includes("ovo")
+        ) {
+          return "ewallet";
+        }
+        if (lower.includes("card")) return "credit";
+        return "bank";
+      };
+
+      const WALLET_PALETTE = ["#10b981", "#3b82f6", "#06b6d4", "#a855f7", "#f97316", "#ec4899"];
+      const walletByName = new Map(
+        state.wallets.map((w) => [w.name.trim().toLowerCase(), w.id])
+      );
+      const catByKey = new Map(
+        state.categories.map((c) => [`${c.type}:${c.name.trim().toLowerCase()}`, c.id])
+      );
+
+      // Collect missing wallets & categories
+      const missingWalletNames: string[] = [];
+      for (const r of rows) {
+        if (r.walletName) {
+          const k = r.walletName.trim().toLowerCase();
+          if (!walletByName.has(k) && !missingWalletNames.some((n) => n.toLowerCase() === k)) {
+            missingWalletNames.push(r.walletName.trim());
+          }
+        }
+        if (r.type === "transfer" && r.toWalletName) {
+          const k = r.toWalletName.trim().toLowerCase();
+          if (!walletByName.has(k) && !missingWalletNames.some((n) => n.toLowerCase() === k)) {
+            missingWalletNames.push(r.toWalletName.trim());
+          }
+        }
       }
 
-      const walletByName = new Map(
-        state.wallets.map((w) => [w.name.toLowerCase(), w.id])
-      );
-      const catByName = new Map(
-        state.categories.map((c) => [c.name.toLowerCase(), c.id])
-      );
+      const missingCategories: Array<{ name: string; type: CategoryType }> = [];
+      for (const r of rows) {
+        if (r.type === "transfer" || !r.categoryName) continue;
+        const catType: CategoryType = r.type === "income" ? "income" : "expense";
+        const key = `${catType}:${r.categoryName.trim().toLowerCase()}`;
+        if (
+          !catByKey.has(key) &&
+          !missingCategories.some(
+            (c) => `${c.type}:${c.name.toLowerCase()}` === key
+          )
+        ) {
+          missingCategories.push({ name: r.categoryName.trim(), type: catType });
+        }
+      }
 
-      let imported = 0;
-      for (const row of rows) {
-        const walletId = walletByName.get(row.walletName.toLowerCase()) ?? defaultWallet.id;
-        const toWalletId = row.toWalletName
-          ? walletByName.get(row.toWalletName.toLowerCase()) ?? null
-          : null;
-        const categoryId = row.categoryName
-          ? catByName.get(row.categoryName.toLowerCase()) ?? null
-          : null;
+      if (isDemo) {
+        const iso = new Date().toISOString();
+        const newWallets: Wallet[] = missingWalletNames.map((name, idx) => {
+          const id = generateId("w");
+          const wType = inferWalletType(name);
+          walletByName.set(name.toLowerCase(), id);
+          return {
+            id,
+            user_id: DEMO_USER_ID,
+            name,
+            type: wType,
+            balance: 0,
+            color: WALLET_PALETTE[(state.wallets.length + idx) % WALLET_PALETTE.length],
+            icon: wType,
+            is_archived: false,
+            created_at: iso,
+            updated_at: iso,
+          };
+        });
 
-        await addTransaction({
+        const newCats: Category[] = missingCategories.map((c) => {
+          const id = generateId("c");
+          catByKey.set(`${c.type}:${c.name.toLowerCase()}`, id);
+          return {
+            id,
+            user_id: DEMO_USER_ID,
+            name: c.name,
+            type: c.type,
+            color: c.type === "income" ? "#10b981" : "#f97316",
+            icon: "tag",
+            created_at: iso,
+          };
+        });
+
+        let updatedWallets = [...state.wallets, ...newWallets];
+        const fallbackWalletId = updatedWallets[0]?.id;
+        if (!fallbackWalletId) {
+          throw new Error("Could not determine a wallet for imported transactions.");
+        }
+
+        const newTxs: Transaction[] = rows.map((row) => {
+          const walletId =
+            walletByName.get(row.walletName.trim().toLowerCase()) ?? fallbackWalletId;
+          const toWalletId =
+            row.type === "transfer" && row.toWalletName
+              ? walletByName.get(row.toWalletName.trim().toLowerCase()) ?? null
+              : null;
+          const catType: CategoryType = row.type === "income" ? "income" : "expense";
+          const categoryId =
+            row.type !== "transfer" && row.categoryName
+              ? catByKey.get(`${catType}:${row.categoryName.trim().toLowerCase()}`) ?? null
+              : null;
+
+          const tx: Transaction = {
+            id: generateId("t"),
+            user_id: DEMO_USER_ID,
+            type: row.type,
+            amount: row.amount,
+            wallet_id: walletId,
+            to_wallet_id: toWalletId,
+            category_id: categoryId,
+            note: row.note,
+            date: row.date,
+            created_at: iso,
+            updated_at: iso,
+          };
+          updatedWallets = applyTransactionToWallets(updatedWallets, tx, 1);
+          return tx;
+        });
+
+        saveDemoState({
+          ...state,
+          wallets: updatedWallets,
+          categories: [...state.categories, ...newCats],
+          transactions: [...newTxs, ...state.transactions].sort((a, b) =>
+            b.date.localeCompare(a.date)
+          ),
+        });
+        return newTxs.length;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to import transactions.");
+      }
+
+      setSyncStatus("syncing");
+
+      if (missingWalletNames.length > 0) {
+        const { data: insertedWallets, error: wErr } = await supabase
+          .from("wallets")
+          .insert(
+            missingWalletNames.map((name, idx) => {
+              const wType = inferWalletType(name);
+              return {
+                user_id: userId,
+                name,
+                type: wType,
+                balance: 0,
+                color: WALLET_PALETTE[(state.wallets.length + idx) % WALLET_PALETTE.length],
+                icon: wType,
+              };
+            })
+          )
+          .select("id, name");
+        if (wErr) {
+          setSyncStatus("error");
+          throw new Error(wErr.message || "Failed to create wallets during import");
+        }
+        for (const w of insertedWallets ?? []) {
+          walletByName.set(w.name.trim().toLowerCase(), w.id);
+        }
+      }
+
+      if (missingCategories.length > 0) {
+        const { data: insertedCats, error: cErr } = await supabase
+          .from("categories")
+          .insert(
+            missingCategories.map((c) => ({
+              user_id: userId,
+              name: c.name,
+              type: c.type,
+              color: c.type === "income" ? "#10b981" : "#f97316",
+              icon: "tag",
+            }))
+          )
+          .select("id, name, type");
+        if (cErr) {
+          setSyncStatus("error");
+          throw new Error(cErr.message || "Failed to create categories during import");
+        }
+        for (const c of insertedCats ?? []) {
+          catByKey.set(`${c.type}:${c.name.trim().toLowerCase()}`, c.id);
+        }
+      }
+
+      const fallbackWalletId =
+        state.wallets[0]?.id ?? Array.from(walletByName.values())[0];
+      if (!fallbackWalletId) {
+        throw new Error("Could not determine a wallet for imported transactions.");
+      }
+
+      const txPayloads = rows.map((row) => {
+        const walletId =
+          walletByName.get(row.walletName.trim().toLowerCase()) ?? fallbackWalletId;
+        const toWalletId =
+          row.type === "transfer" && row.toWalletName
+            ? walletByName.get(row.toWalletName.trim().toLowerCase()) ?? null
+            : null;
+        const catType: CategoryType = row.type === "income" ? "income" : "expense";
+        const categoryId =
+          row.type !== "transfer" && row.categoryName
+            ? catByKey.get(`${catType}:${row.categoryName.trim().toLowerCase()}`) ?? null
+            : null;
+
+        return {
+          user_id: userId,
           type: row.type,
           amount: row.amount,
           wallet_id: walletId,
@@ -685,12 +875,23 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           category_id: categoryId,
           note: row.note,
           date: row.date,
-        });
-        imported++;
+        };
+      });
+
+      const CHUNK_SIZE = 200;
+      for (let i = 0; i < txPayloads.length; i += CHUNK_SIZE) {
+        const chunk = txPayloads.slice(i, i + CHUNK_SIZE);
+        const { error: txErr } = await supabase.from("transactions").insert(chunk);
+        if (txErr) {
+          setSyncStatus("error");
+          throw new Error(txErr.message || "Failed to import transactions batch");
+        }
       }
-      return imported;
+
+      await fetchSupabaseData();
+      return txPayloads.length;
     },
-    [state.wallets, state.categories, addTransaction]
+    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
   );
 
   const resetDemoData = useCallback(() => {
