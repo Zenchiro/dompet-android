@@ -189,7 +189,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
       setUserId(user.id);
 
-      const [profileRes, walletsRes, categoriesRes, txRes, budgetsRes] = await Promise.all([
+      const PAGE_SIZE = 1000;
+      const [profileRes, walletsRes, categoriesRes, firstTxRes, budgetsRes] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         supabase.from("wallets").select("*").eq("user_id", user.id).order("created_at", { ascending: true }),
         supabase.from("categories").select("*").eq("user_id", user.id).order("name", { ascending: true }),
@@ -198,9 +199,26 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           .select("*")
           .eq("user_id", user.id)
           .order("date", { ascending: false })
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: false })
+          .range(0, PAGE_SIZE - 1),
         supabase.from("budgets").select("*").eq("user_id", user.id),
       ]);
+
+      const allTxRows = [...(firstTxRes.data ?? [])];
+      let offset = PAGE_SIZE;
+      while (allTxRows.length === offset) {
+        const { data: nextPage } = await supabase
+          .from("transactions")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1);
+        if (!nextPage || nextPage.length === 0) break;
+        allTxRows.push(...nextPage);
+        if (nextPage.length < PAGE_SIZE) break;
+        offset += PAGE_SIZE;
+      }
 
       const nextState: FinanceState = {
         profile: profileRes.data ?? null,
@@ -210,7 +228,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           include_in_net_worth: w.include_in_net_worth ?? true,
         })),
         categories: categoriesRes.data ?? [],
-        transactions: (txRes.data ?? []).map((t) => ({ ...t, amount: Number(t.amount) })),
+        transactions: allTxRows.map((t) => ({ ...t, amount: Number(t.amount) })),
         budgets: (budgetsRes.data ?? []).map((b) => ({ ...b, amount: Number(b.amount) })),
       };
       setState(nextState);
