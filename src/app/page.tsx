@@ -7,6 +7,9 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
   TrendingUp,
   Wallet as WalletIcon,
 } from "lucide-react";
@@ -16,6 +19,21 @@ import { CashflowBarChart, CategoryDonutChart } from "@/components/charts";
 import { TransactionModal } from "@/components/transaction-modal";
 import { formatCurrency } from "@/lib/currency";
 import type { Transaction } from "@/lib/types";
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 export default function DashboardPage() {
   const {
@@ -28,16 +46,48 @@ export default function DashboardPage() {
   } = useFinance();
 
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
-  const [now, setNow] = useState<Date | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const [defaultMonth, setDefaultMonth] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   React.useEffect(() => {
-    const id = requestAnimationFrame(() => setNow(new Date()));
+    const id = requestAnimationFrame(() => {
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      setDefaultMonth(ym);
+      setSelectedMonth(ym);
+    });
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const currentMonth = now
-    ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
-    : "";
+  const currentMonth = selectedMonth;
+  const selectedYear = selectedMonth ? Number(selectedMonth.slice(0, 4)) : 0;
+  const selectedMonthNum = selectedMonth ? Number(selectedMonth.slice(5, 7)) : 1;
+
+  const availableYears = useMemo(() => {
+    const years = new Set<number>();
+    if (selectedYear) years.add(selectedYear);
+    for (const t of transactions) {
+      const y = Number(t.date.slice(0, 4));
+      if (Number.isFinite(y) && y > 1900) years.add(y);
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [transactions, selectedYear]);
+
+  function shiftMonth(delta: number) {
+    if (!selectedMonth) return;
+    const d = new Date(selectedYear, selectedMonthNum - 1 + delta, 1);
+    setSelectedMonth(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+    );
+  }
+
+  const selectedMonthLabel = selectedMonth
+    ? new Date(selectedYear, selectedMonthNum - 1, 1).toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+      })
+    : "this month";
 
   const activeWallets = useMemo(
     () => wallets.filter((w) => !w.is_archived),
@@ -68,10 +118,10 @@ export default function DashboardPage() {
   }, [transactions, currentMonth]);
 
   const cashflowSeries = useMemo(() => {
-    if (!now) return [];
+    if (!selectedMonth) return [];
     const points = [];
     for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(selectedYear, selectedMonthNum - 1 - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       const label = d.toLocaleDateString("en-US", { month: "short" });
       let income = 0;
@@ -84,7 +134,7 @@ export default function DashboardPage() {
       points.push({ month: key, label, income, expense });
     }
     return points;
-  }, [transactions, now]);
+  }, [transactions, selectedMonth, selectedYear, selectedMonthNum]);
 
   const categoryBreakdown = useMemo(() => {
     const catMap = new Map(categories.map((c) => [c.id, c]));
@@ -143,21 +193,115 @@ export default function DashboardPage() {
     [categories]
   );
 
-  const recentTransactions = transactions.slice(0, 6);
+  const recentTransactions = useMemo(
+    () =>
+      (currentMonth
+        ? transactions.filter((t) => t.date.startsWith(currentMonth))
+        : transactions
+      ).slice(0, 6),
+    [transactions, currentMonth]
+  );
+
+  const isCustomMonth = Boolean(defaultMonth && selectedMonth && selectedMonth !== defaultMonth);
 
   return (
     <AppShell>
       <div className="space-y-6">
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Dashboard</h1>
-          <p className="text-sm text-slate-400">
-            Overview for{" "}
-            {now
-              ? now.toLocaleDateString("en-US", { month: "long", year: "numeric" })
-              : "this month"}
-          </p>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">Dashboard</h1>
+            <p className="text-sm text-slate-400">
+              Overview for {selectedMonthLabel}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCalendarOpen((v) => !v)}
+            aria-label="Select month"
+            title="Switch Month"
+            className={`relative rounded-xl p-2.5 border transition cursor-pointer ${
+              calendarOpen || isCustomMonth
+                ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
+                : "bg-[#0f1624] border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800"
+            }`}
+          >
+            <Calendar className="h-5 w-5" />
+            {isCustomMonth && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400" />
+            )}
+          </button>
         </div>
+
+        {/* Collapsible Month / Year Picker */}
+        {calendarOpen && (
+          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Previous month"
+                className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800 p-2 text-slate-300 transition cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <select
+                value={selectedMonthNum}
+                onChange={(e) =>
+                  selectedYear &&
+                  setSelectedMonth(
+                    `${selectedYear}-${String(Number(e.target.value)).padStart(2, "0")}`
+                  )
+                }
+                aria-label="Select month"
+                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
+              >
+                {MONTH_NAMES.map((name, idx) => (
+                  <option key={name} value={idx + 1}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedYear}
+                onChange={(e) =>
+                  setSelectedMonth(
+                    `${Number(e.target.value)}-${String(selectedMonthNum).padStart(2, "0")}`
+                  )
+                }
+                aria-label="Select year"
+                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
+              >
+                {availableYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                aria-label="Next month"
+                className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800 p-2 text-slate-300 transition cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            {isCustomMonth && (
+              <button
+                type="button"
+                onClick={() => setSelectedMonth(defaultMonth)}
+                className="rounded-xl px-3 py-2 text-xs font-medium bg-[#090d16] border border-slate-800 text-emerald-300 hover:bg-slate-800 transition cursor-pointer"
+              >
+                Back to This Month
+              </button>
+            )}
+          </div>
+        )}
 
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

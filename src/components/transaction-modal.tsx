@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Plus } from "lucide-react";
+import { Trash2, X, Plus } from "lucide-react";
 import { useFinance } from "./finance-provider";
 import { getCurrencyMeta } from "@/lib/currency";
 import type { Transaction, TransactionType } from "@/lib/types";
@@ -30,8 +30,15 @@ function TransactionModalInner({
   onClose: () => void;
   editing?: Transaction | null;
 }) {
-  const { wallets, categories, currency, addTransaction, updateTransaction, addCategory } =
-    useFinance();
+  const {
+    wallets,
+    categories,
+    currency,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    addCategory,
+  } = useFinance();
 
   const activeWallets = wallets.filter((w) => !w.is_archived);
 
@@ -53,6 +60,8 @@ function TransactionModalInner({
   );
   const [note, setNote] = useState(editing?.note ?? "");
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [newCatOpen, setNewCatOpen] = useState(false);
@@ -115,6 +124,25 @@ function TransactionModalInner({
       setError(err instanceof Error ? err.message : "Failed to save transaction");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!editing) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setError(null);
+    setDeleting(true);
+    try {
+      await deleteTransaction(editing.id);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete transaction");
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -309,13 +337,30 @@ function TransactionModalInner({
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-3 text-sm transition cursor-pointer"
-          >
-            {saving ? "Saving..." : editing ? "Save Changes" : "Add Transaction"}
-          </button>
+          <div className="flex items-center gap-2.5 pt-1">
+            {editing && (
+              <button
+                type="button"
+                disabled={saving || deleting}
+                onClick={handleDelete}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                  confirmDelete
+                    ? "bg-rose-500 hover:bg-rose-400 border-rose-500 text-white"
+                    : "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300"
+                }`}
+              >
+                <Trash2 className="h-4 w-4" />
+                {deleting ? "Deleting..." : confirmDelete ? "Confirm Delete" : "Delete"}
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={saving || deleting}
+              className="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-3 text-sm transition cursor-pointer"
+            >
+              {saving ? "Saving..." : editing ? "Save Changes" : "Add Transaction"}
+            </button>
+          </div>
         </form>
       </div>
     </div>

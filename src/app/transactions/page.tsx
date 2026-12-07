@@ -7,10 +7,8 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  Pencil,
   Search,
   SlidersHorizontal,
-  Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useFinance } from "@/components/finance-provider";
@@ -51,7 +49,6 @@ export default function TransactionsPage() {
     wallets,
     categories,
     currency,
-    deleteTransaction,
   } = useFinance();
 
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -414,9 +411,11 @@ export default function TransactionsPage() {
                     : null;
 
                   return (
-                    <div
+                    <button
                       key={tx.id}
-                      className="p-4 flex items-center justify-between gap-3 hover:bg-slate-800/20 transition"
+                      type="button"
+                      onClick={() => setEditingTx(tx)}
+                      className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-800/25 active:bg-slate-800/40 transition cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
@@ -452,44 +451,23 @@ export default function TransactionsPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
-                        <span
-                          className={`text-sm font-semibold font-mono ${
-                            tx.type === "income"
-                              ? "text-emerald-400"
-                              : tx.type === "expense"
-                              ? "text-rose-400"
-                              : "text-sky-400"
-                          }`}
-                        >
-                          {tx.type === "income"
-                            ? "+"
+                      <span
+                        className={`text-sm font-semibold font-mono tabular-nums shrink-0 ${
+                          tx.type === "income"
+                            ? "text-emerald-400"
                             : tx.type === "expense"
-                            ? "-"
-                            : ""}
-                          {formatCurrency(tx.amount, currency)}
-                        </span>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setEditingTx(tx)}
-                            title="Edit"
-                            className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteTransaction(tx.id)}
-                            title="Delete"
-                            className="rounded-lg p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                            ? "text-rose-400"
+                            : "text-sky-400"
+                        }`}
+                      >
+                        {tx.type === "income"
+                          ? "+"
+                          : tx.type === "expense"
+                          ? "-"
+                          : ""}
+                        {formatCurrency(tx.amount, currency)}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
