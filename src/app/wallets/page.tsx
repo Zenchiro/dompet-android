@@ -5,6 +5,8 @@ import {
   Archive,
   Banknote,
   CreditCard,
+  Eye,
+  EyeOff,
   Landmark,
   Pencil,
   Plus,
@@ -35,13 +37,20 @@ export default function WalletsPage() {
   const [type, setType] = useState<WalletType>("bank");
   const [balance, setBalance] = useState("0");
   const [color, setColor] = useState(COLORS[0]);
+  const [includeInNetWorth, setIncludeInNetWorth] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
 
-  const totalBalance = useMemo(
-    () => wallets.filter((w) => !w.is_archived).reduce((s, w) => s + w.balance, 0),
-    [wallets]
-  );
+  const { netWorthBalance, totalAllBalance } = useMemo(() => {
+    const active = wallets.filter((w) => !w.is_archived);
+    return {
+      netWorthBalance: active
+        .filter((w) => w.include_in_net_worth !== false)
+        .reduce((s, w) => s + w.balance, 0),
+      totalAllBalance: active.reduce((s, w) => s + w.balance, 0),
+    };
+  }, [wallets]);
 
   function openNew() {
     setEditing(null);
@@ -49,6 +58,7 @@ export default function WalletsPage() {
     setType("bank");
     setBalance("0");
     setColor(COLORS[0]);
+    setIncludeInNetWorth(true);
     setError(null);
     setModalOpen(true);
   }
@@ -59,8 +69,22 @@ export default function WalletsPage() {
     setType(w.type);
     setBalance(String(w.balance));
     setColor(w.color);
+    setIncludeInNetWorth(w.include_in_net_worth !== false);
     setError(null);
     setModalOpen(true);
+  }
+
+  async function handleToggleNetWorth(w: Wallet) {
+    setPageError(null);
+    try {
+      await updateWallet(w.id, {
+        include_in_net_worth: w.include_in_net_worth === false,
+      });
+    } catch (err) {
+      setPageError(
+        err instanceof Error ? err.message : "Failed to update wallet visibility"
+      );
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -75,6 +99,7 @@ export default function WalletsPage() {
         balance: Number(balance) || 0,
         color,
         icon: type,
+        include_in_net_worth: includeInNetWorth,
       };
       if (editing) {
         await updateWallet(editing.id, payload);
@@ -98,8 +123,13 @@ export default function WalletsPage() {
             <p className="text-sm text-slate-400">
               Net Worth:{" "}
               <span className="text-white font-semibold font-mono">
-                {formatCurrency(totalBalance, currency)}
+                {formatCurrency(netWorthBalance, currency)}
               </span>
+              {netWorthBalance !== totalAllBalance && (
+                <span className="ml-2 text-xs text-slate-500">
+                  (All wallets: {formatCurrency(totalAllBalance, currency)})
+                </span>
+              )}
             </p>
           </div>
           <button
@@ -112,10 +142,17 @@ export default function WalletsPage() {
           </button>
         </div>
 
+        {pageError && (
+          <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-xs text-rose-300">
+            {pageError}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {wallets.map((w) => {
             const typeMeta = WALLET_TYPES.find((t) => t.id === w.type) ?? WALLET_TYPES[0];
             const Icon = typeMeta.icon;
+            const included = w.include_in_net_worth !== false;
             return (
               <div
                 key={w.id}
@@ -124,19 +161,48 @@ export default function WalletsPage() {
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className="h-10 w-10 rounded-xl flex items-center justify-center text-white"
+                      className="h-10 w-10 rounded-xl flex items-center justify-center text-white shrink-0"
                       style={{ backgroundColor: `${w.color}25`, color: w.color }}
                     >
                       <Icon className="h-5 w-5" />
                     </div>
-                    <div>
-                      <h3 className="text-base font-semibold text-white">{w.name}</h3>
-                      <p className="text-xs text-slate-400">{typeMeta.label}</p>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-semibold text-white truncate">
+                        {w.name}
+                      </h3>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-xs text-slate-400">{typeMeta.label}</p>
+                        {!included && (
+                          <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                            Excluded
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleNetWorth(w)}
+                      title={
+                        included
+                          ? "Included in Net Worth (click to exclude)"
+                          : "Excluded from Net Worth (click to include)"
+                      }
+                      className={`rounded-lg p-1.5 transition ${
+                        included
+                          ? "text-emerald-400 hover:bg-slate-800"
+                          : "text-slate-500 hover:text-slate-300 hover:bg-slate-800"
+                      }`}
+                    >
+                      {included ? (
+                        <Eye className="h-3.5 w-3.5" />
+                      ) : (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEdit(w)}
@@ -254,6 +320,23 @@ export default function WalletsPage() {
                   ))}
                 </div>
               </div>
+
+              <label className="flex items-center justify-between rounded-xl bg-[#090d16] border border-slate-800 px-3.5 py-2.5 cursor-pointer">
+                <div>
+                  <span className="text-sm font-medium text-white block">
+                    Include in Total Net Worth
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Turn off for receivables or money held by others
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={includeInNetWorth}
+                  onChange={(e) => setIncludeInNetWorth(e.target.checked)}
+                  className="h-4 w-4 accent-emerald-500 rounded"
+                />
+              </label>
 
               {error && (
                 <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">

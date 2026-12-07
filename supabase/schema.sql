@@ -23,6 +23,7 @@ create table if not exists public.wallets (
   color text not null default '#10b981',
   icon text not null default 'wallet',
   is_archived boolean not null default false,
+  include_in_net_worth boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

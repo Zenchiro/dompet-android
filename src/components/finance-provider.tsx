@@ -52,6 +52,7 @@ export interface WalletInput {
   balance: number;
   color: string;
   icon: string;
+  include_in_net_worth?: boolean;
 }
 
 interface FinanceContextValue extends FinanceState {
@@ -165,7 +166,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
       setState({
         profile: profileRes.data ?? null,
-        wallets: (walletsRes.data ?? []).map((w) => ({ ...w, balance: Number(w.balance) })),
+        wallets: (walletsRes.data ?? []).map((w) => ({
+          ...w,
+          balance: Number(w.balance),
+          include_in_net_worth: w.include_in_net_worth ?? true,
+        })),
         categories: categoriesRes.data ?? [],
         transactions: (txRes.data ?? []).map((t) => ({ ...t, amount: Number(t.amount) })),
         budgets: (budgetsRes.data ?? []).map((b) => ({ ...b, amount: Number(b.amount) })),
@@ -397,6 +402,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           id: generateId("w"),
           user_id: DEMO_USER_ID,
           ...input,
+          include_in_net_worth: input.include_in_net_worth ?? true,
           is_archived: false,
           created_at: iso,
           updated_at: iso,
@@ -412,6 +418,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.from("wallets").insert({
         user_id: userId,
         ...input,
+        include_in_net_worth: input.include_in_net_worth ?? true,
       });
       if (error) {
         setSyncStatus("error");

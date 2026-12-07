@@ -30,6 +30,7 @@ export interface Wallet {
   color: string;
   icon: string;
   is_archived: boolean;
+  include_in_net_worth?: boolean;
   created_at: string;
   updated_at: string;
 }

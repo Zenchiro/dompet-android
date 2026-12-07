@@ -46,9 +46,14 @@ export default function DashboardPage() {
     [wallets]
   );
 
-  const netWorth = useMemo(
-    () => activeWallets.reduce((sum, w) => sum + w.balance, 0),
+  const includedWallets = useMemo(
+    () => activeWallets.filter((w) => w.include_in_net_worth !== false),
     [activeWallets]
+  );
+
+  const netWorth = useMemo(
+    () => includedWallets.reduce((sum, w) => sum + w.balance, 0),
+    [includedWallets]
   );
 
   const monthlyStats = useMemo(() => {
@@ -188,7 +193,9 @@ export default function DashboardPage() {
                   {formatCurrency(netWorth, currency)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Across {activeWallets.length} active wallets
+                  {includedWallets.length === activeWallets.length
+                    ? `Across ${activeWallets.length} active wallets`
+                    : `${includedWallets.length} of ${activeWallets.length} wallets included`}
                 </p>
               </div>
 
