@@ -8,8 +8,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Pencil,
-  Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -52,9 +52,9 @@ export default function TransactionsPage() {
     categories,
     currency,
     deleteTransaction,
-    setQuickAddOpen,
   } = useFinance();
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | TransactionType>("all");
   const [walletFilter, setWalletFilter] = useState("all");
@@ -183,10 +183,13 @@ export default function TransactionsPage() {
     return { income, expense, net: income - expense };
   }, [filtered]);
 
+  const hasActiveFilters =
+    search.trim().length > 0 || typeFilter !== "all" || walletFilter !== "all";
+
   return (
     <AppShell>
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="space-y-5">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white">Ledger</h1>
             <p className="text-sm text-slate-400">
@@ -198,13 +201,79 @@ export default function TransactionsPage() {
           </div>
           <button
             type="button"
-            onClick={() => setQuickAddOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-4 py-2 text-sm transition cursor-pointer"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-label="Search and filter transactions"
+            title="Search & Filter"
+            className={`relative rounded-xl p-2.5 border transition cursor-pointer ${
+              filtersOpen || hasActiveFilters
+                ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
+                : "bg-[#0f1624] border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800"
+            }`}
           >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            New Transaction
+            <SlidersHorizontal className="h-5 w-5" />
+            {hasActiveFilters && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400" />
+            )}
           </button>
         </div>
+
+        {/* Collapsible Search & Filters */}
+        {filtersOpen && (
+          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="relative">
+                <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search note, category, wallet..."
+                  className="w-full rounded-xl bg-[#090d16] border border-slate-800 pl-9 pr-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as "all" | TransactionType)}
+                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">All Types</option>
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+                <option value="transfer">Transfer</option>
+              </select>
+
+              <select
+                value={walletFilter}
+                onChange={(e) => setWalletFilter(e.target.value)}
+                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">All Wallets</option>
+                {wallets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {hasActiveFilters && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setTypeFilter("all");
+                    setWalletFilter("all");
+                  }}
+                  className="text-xs text-slate-400 hover:text-white underline underline-offset-4 cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Month / Year Switcher */}
         <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2">
@@ -280,44 +349,6 @@ export default function TransactionsPage() {
               {showAllMonths ? "Showing All Time" : "All"}
             </button>
           </div>
-        </div>
-
-        {/* Filters */}
-        <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="relative">
-            <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search note, category, wallet..."
-              className="w-full rounded-xl bg-[#090d16] border border-slate-800 pl-9 pr-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as "all" | TransactionType)}
-            className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
-          >
-            <option value="all">All Types</option>
-            <option value="expense">Expense</option>
-            <option value="income">Income</option>
-            <option value="transfer">Transfer</option>
-          </select>
-
-          <select
-            value={walletFilter}
-            onChange={(e) => setWalletFilter(e.target.value)}
-            className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
-          >
-            <option value="all">All Wallets</option>
-            {wallets.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          </select>
         </div>
 
         {/* Summary Bar */}

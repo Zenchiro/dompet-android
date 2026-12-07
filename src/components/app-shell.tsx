@@ -158,17 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <span className="font-bold text-white tracking-tight">Dompet</span>
         </Link>
-        <div className="flex items-center gap-2">
-          {syncBadge()}
-          <button
-            type="button"
-            onClick={() => setQuickAddOpen(true)}
-            className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 text-slate-950 font-semibold px-3 py-1.5 text-xs"
-          >
-            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-            Add
-          </button>
-        </div>
+        <div className="flex items-center gap-2">{syncBadge()}</div>
       </header>
 
       {/* Main Content */}
@@ -197,6 +187,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
+
+      {/* Floating Action Button on Dashboard & Ledger */}
+      {(pathname === "/" || pathname === "/transactions") && (
+        <button
+          type="button"
+          onClick={() => setQuickAddOpen(true)}
+          aria-label="Add transaction"
+          className="fixed right-5 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8 z-40 h-14 w-14 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 shadow-xl shadow-emerald-500/25 flex items-center justify-center transition cursor-pointer"
+        >
+          <Plus className="h-6 w-6 stroke-[2.5]" />
+        </button>
+      )}
 
       <TransactionModal open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
     </div>

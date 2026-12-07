@@ -7,7 +7,6 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
-  Plus,
   TrendingUp,
   Wallet as WalletIcon,
 } from "lucide-react";
@@ -26,7 +25,6 @@ export default function DashboardPage() {
     budgets,
     currency,
     loading,
-    setQuickAddOpen,
   } = useFinance();
 
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -151,24 +149,14 @@ export default function DashboardPage() {
     <AppShell>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">Dashboard</h1>
-            <p className="text-sm text-slate-400">
-              Overview for{" "}
-              {now
-                ? now.toLocaleDateString("en-US", { month: "long", year: "numeric" })
-                : "this month"}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setQuickAddOpen(true)}
-            className="hidden sm:inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-4 py-2 text-sm transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            Add Transaction
-          </button>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Dashboard</h1>
+          <p className="text-sm text-slate-400">
+            Overview for{" "}
+            {now
+              ? now.toLocaleDateString("en-US", { month: "long", year: "numeric" })
+              : "this month"}
+          </p>
         </div>
 
         {loading ? (
