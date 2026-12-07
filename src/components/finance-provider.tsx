@@ -137,14 +137,31 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const cacheTimerRef = useRef<number | null>(null);
+  const lastSyncMsRef = useRef<number>(0);
+
   const saveCloudCache = useCallback((uid: string, next: FinanceState) => {
-    try {
-      localStorage.setItem(
-        CLOUD_CACHE_KEY,
-        JSON.stringify({ userId: uid, state: next })
-      );
-    } catch {
-      // Ignore storage quota errors
+    if (typeof window === "undefined") return;
+    if (cacheTimerRef.current !== null) {
+      window.clearTimeout(cacheTimerRef.current);
+    }
+    const write = () => {
+      try {
+        localStorage.setItem(
+          CLOUD_CACHE_KEY,
+          JSON.stringify({ userId: uid, state: next })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    };
+    const ric = (
+      window as Window & { requestIdleCallback?: (cb: () => void) => number }
+    ).requestIdleCallback;
+    if (typeof ric === "function") {
+      ric(write);
+    } else {
+      cacheTimerRef.current = window.setTimeout(write, 50);
     }
   }, []);
 
@@ -191,6 +208,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       };
       setState(nextState);
       saveCloudCache(user.id, nextState);
+      lastSyncMsRef.current = Date.now();
       setSyncStatus("synced");
       setLastSyncedAt(new Date().toISOString());
     } catch {
@@ -253,6 +271,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "INITIAL_SESSION") return;
+      if (
+        event === "TOKEN_REFRESHED" &&
+        Date.now() - lastSyncMsRef.current < 60_000
+      ) {
+        return;
+      }
       if (event === "SIGNED_OUT") {
         try {
           localStorage.removeItem(CLOUD_CACHE_KEY);

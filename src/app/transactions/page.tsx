@@ -57,6 +57,7 @@ export default function TransactionsPage() {
   const [walletFilter, setWalletFilter] = useState("all");
   const [selectedMonth, setSelectedMonth] = useState("");
   const [showAllMonths, setShowAllMonths] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(100);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   React.useEffect(() => {
@@ -114,6 +115,7 @@ export default function TransactionsPage() {
   );
 
   const filtered = useMemo(() => {
+    if (!showAllMonths && !selectedMonth) return [];
     const q = search.trim().toLowerCase();
     return transactions.filter((t) => {
       if (typeFilter !== "all" && t.type !== typeFilter) return false;
@@ -124,7 +126,7 @@ export default function TransactionsPage() {
       ) {
         return false;
       }
-      if (!showAllMonths && selectedMonth && !t.date.startsWith(selectedMonth)) {
+      if (!showAllMonths && !t.date.startsWith(selectedMonth)) {
         return false;
       }
       if (q) {
@@ -149,12 +151,17 @@ export default function TransactionsPage() {
     walletMap,
   ]);
 
+  const visibleTransactions = useMemo(
+    () => filtered.slice(0, visibleLimit),
+    [filtered, visibleLimit]
+  );
+
   const groupedByDay = useMemo(() => {
     const groups = new Map<
       string,
       { date: string; items: Transaction[]; net: number }
     >();
-    for (const tx of filtered) {
+    for (const tx of visibleTransactions) {
       const existing = groups.get(tx.date);
       const delta =
         tx.type === "income" ? tx.amount : tx.type === "expense" ? -tx.amount : 0;
@@ -168,7 +175,7 @@ export default function TransactionsPage() {
     return Array.from(groups.values()).sort((a, b) =>
       b.date.localeCompare(a.date)
     );
-  }, [filtered]);
+  }, [visibleTransactions]);
 
   const totals = useMemo(() => {
     let income = 0;
@@ -478,6 +485,16 @@ export default function TransactionsPage() {
             <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 py-12 text-center text-sm text-slate-500">
               No transactions found for this period.
             </div>
+          )}
+
+          {filtered.length > visibleLimit && (
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((n) => n + 100)}
+              className="w-full rounded-2xl bg-[#0f1624] hover:bg-slate-800/70 border border-slate-800/80 py-3 text-sm font-medium text-emerald-300 transition cursor-pointer"
+            >
+              Load more ({filtered.length - visibleLimit} remaining)
+            </button>
           )}
         </div>
       </div>
