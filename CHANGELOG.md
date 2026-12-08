@@ -2,6 +2,12 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.16.0] - 2026-12-08
+### Improved
+- Reordered Transaction modal fields to **Date → Account → Category → Amount → Note** (removing quick chips).
+- Replaced native `<input type="date">`, `<select>`, and `<input type="number">` with built-in dark-mode **Calendar**, **Account/Category**, and **Amount numeric keypad** sheets.
+- Added auto-advance flow on New Transaction (`Account → Category/To Account → Amount → Form`) while leaving Edit mode directly on the form.
+
 ## [1.15.0] - 2026-12-08
 ### Improved
 - **Incremental Delta Sync**: Fetches only rows modified since the last sync cursor (`updated_at > cursor`) instead of re-downloading your full history on every app open.

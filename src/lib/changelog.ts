@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.15.0";
+export const APP_VERSION = "1.16.0";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.16.0",
+    date: "2026-12-08",
+    title: "Custom Transaction Pickers & Auto-Advance Flow",
+    changes: [
+      "Reordered Transaction modal fields to Date → Account → Category → Amount → Note",
+      "Replaced native OS pickers with custom dark-mode Calendar, Account/Category sheets, and built-in Amount numeric keypad",
+      "Added auto-advance flow on New Transaction (Account → Category/To Account → Amount → Form) with zero unwanted keyboard popups",
+    ],
+  },
   {
     version: "1.15.0",
     date: "2026-12-08",

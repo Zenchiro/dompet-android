@@ -1,16 +1,34 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Copy, Plus, Trash2, X } from "lucide-react";
+import { Calendar, ChevronRight, Copy, Trash2, X } from "lucide-react";
 import { useFinance } from "./finance-provider";
-import { getCurrencyMeta } from "@/lib/currency";
+import { formatCurrency, getCurrencyMeta } from "@/lib/currency";
 import { AnimatedModal } from "./animated-modal";
+import {
+  AmountKeypadSheet,
+  DatePickerSheet,
+  OptionPickerSheet,
+} from "./transaction-pickers";
 import type { Transaction, TransactionType } from "@/lib/types";
 
 interface TransactionModalProps {
   open: boolean;
   onClose: () => void;
   editing?: Transaction | null;
+}
+
+type ActivePicker = null | "date" | "wallet" | "toWallet" | "category" | "amount";
+
+function formatDisplayDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return dateStr;
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 export function TransactionModal({ open, onClose, editing }: TransactionModalProps) {
@@ -39,7 +57,6 @@ function TransactionModalInner({
   const {
     wallets,
     categories,
-    transactions,
     currency,
     addTransaction,
     updateTransaction,
@@ -47,10 +64,17 @@ function TransactionModalInner({
     addCategory,
   } = useFinance();
 
-  const activeWallets = wallets.filter((w) => !w.is_archived);
+  const activeWallets = useMemo(
+    () => wallets.filter((w) => !w.is_archived),
+    [wallets]
+  );
+
+  const isNew = !editing;
 
   const [type, setType] = useState<TransactionType>(editing?.type ?? "expense");
-  const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
+  const [date, setDate] = useState(
+    () => editing?.date ?? new Date().toISOString().slice(0, 10)
+  );
   const [walletId, setWalletId] = useState(
     editing?.wallet_id ?? activeWallets[0]?.id ?? ""
   );
@@ -58,52 +82,33 @@ function TransactionModalInner({
     editing?.to_wallet_id ?? activeWallets[1]?.id ?? ""
   );
   const [categoryId, setCategoryId] = useState(
-    editing?.category_id ??
-      categories.find((c) => c.type === "expense")?.id ??
-      ""
+    editing?.category_id ?? ""
   );
-  const [date, setDate] = useState(
-    () => editing?.date ?? new Date().toISOString().slice(0, 10)
-  );
+  const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
   const [note, setNote] = useState(editing?.note ?? "");
+
+  // New transactions auto-open Account picker; Edit opens form directly
+  const [activePicker, setActivePicker] = useState<ActivePicker>(
+    isNew ? "wallet" : null
+  );
+  const [autoAdvance, setAutoAdvance] = useState(isNew);
+
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [newCatOpen, setNewCatOpen] = useState(false);
-  const [newCatName, setNewCatName] = useState("");
-
   const filteredCategories = useMemo(
     () =>
-      categories.filter(
-        (c) => c.type === (type === "income" ? "income" : "expense")
-      ),
+      categories
+        .filter((c) => c.type === (type === "income" ? "income" : "expense"))
+        .sort((a, b) => a.name.localeCompare(b.name)),
     [categories, type]
   );
 
-  const quickWallets = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const t of transactions.slice(0, 200)) {
-      counts.set(t.wallet_id, (counts.get(t.wallet_id) ?? 0) + 1);
-    }
-    return [...activeWallets]
-      .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))
-      .slice(0, 6);
-  }, [activeWallets, transactions]);
-
-  const quickCategories = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const t of transactions.slice(0, 200)) {
-      if (t.category_id) {
-        counts.set(t.category_id, (counts.get(t.category_id) ?? 0) + 1);
-      }
-    }
-    return [...filteredCategories]
-      .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))
-      .slice(0, 8);
-  }, [filteredCategories, transactions]);
-
+  const selectedWallet = activeWallets.find((w) => w.id === walletId);
+  const selectedToWallet = activeWallets.find((w) => w.id === toWalletId);
+  const selectedCategory = filteredCategories.find((c) => c.id === categoryId);
   const currencyMeta = getCurrencyMeta(currency);
 
   function handleTypeChange(nextType: TransactionType) {
@@ -111,9 +116,45 @@ function TransactionModalInner({
     if (nextType !== "transfer") {
       const nextCats = categories.filter((c) => c.type === nextType);
       if (!nextCats.some((c) => c.id === categoryId)) {
-        setCategoryId(nextCats[0]?.id ?? "");
+        setCategoryId("");
       }
     }
+  }
+
+  function handleSelectWallet(id: string) {
+    setWalletId(id);
+    if (toWalletId === id) {
+      const other = activeWallets.find((w) => w.id !== id);
+      setToWalletId(other?.id ?? "");
+    }
+    if (autoAdvance) {
+      setActivePicker(type === "transfer" ? "toWallet" : "category");
+    } else {
+      setActivePicker(null);
+    }
+  }
+
+  function handleSelectToWallet(id: string) {
+    setToWalletId(id);
+    if (autoAdvance) {
+      setActivePicker("amount");
+    } else {
+      setActivePicker(null);
+    }
+  }
+
+  function handleSelectCategory(id: string) {
+    setCategoryId(id);
+    if (autoAdvance) {
+      setActivePicker("amount");
+    } else {
+      setActivePicker(null);
+    }
+  }
+
+  function handleAmountDone() {
+    setAutoAdvance(false);
+    setActivePicker(null);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -126,12 +167,12 @@ function TransactionModalInner({
       return;
     }
     if (!walletId) {
-      setError("Please select a wallet.");
+      setError("Please select an account.");
       return;
     }
     if (type === "transfer") {
       if (!toWalletId || toWalletId === walletId) {
-        setError("Select a different destination wallet for transfer.");
+        setError("Select a different destination account for transfer.");
         return;
       }
     }
@@ -203,231 +244,290 @@ function TransactionModalInner({
     }
   }
 
-  async function handleQuickCategory() {
-    if (!newCatName.trim()) return;
-    const catType = type === "income" ? "income" : "expense";
-    await addCategory(
-      newCatName.trim(),
-      catType,
-      catType === "income" ? "#10b981" : "#f97316"
-    );
-    setNewCatName("");
-    setNewCatOpen(false);
-  }
+  const formattedAmount =
+    amount && Number.isFinite(Number(amount)) && Number(amount) > 0
+      ? formatCurrency(Number(amount), currency)
+      : `${currencyMeta.symbol} 0`;
 
   return (
     <div>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-white">
-            {editing ? "Edit Transaction" : "New Transaction"}
-          </h2>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold text-white">
+          {editing ? "Edit Transaction" : "New Transaction"}
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Type Switcher */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#090d16] p-1 border border-slate-800 mb-4">
+        {(
+          [
+            {
+              id: "expense",
+              label: "Expense",
+              active: "bg-rose-500/20 text-rose-300 border border-rose-500/30",
+            },
+            {
+              id: "income",
+              label: "Income",
+              active: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30",
+            },
+            {
+              id: "transfer",
+              label: "Transfer",
+              active: "bg-sky-500/20 text-sky-300 border border-sky-500/30",
+            },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => handleTypeChange(t.id)}
+            className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+              type === t.id ? t.active : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Active Built-In Picker Sheet OR Main Form */}
+      {activePicker === "date" ? (
+        <DatePickerSheet
+          value={date}
+          onSelect={(d) => {
+            setDate(d);
+            setActivePicker(null);
+          }}
+          onClose={() => setActivePicker(null)}
+        />
+      ) : activePicker === "wallet" ? (
+        <OptionPickerSheet
+          title={type === "transfer" ? "From Account" : "Select Account"}
+          selectedId={walletId}
+          options={activeWallets.map((w) => ({
+            id: w.id,
+            label: w.name,
+            color: w.color,
+            sublabel: formatCurrency(w.balance, currency),
+          }))}
+          onSelect={handleSelectWallet}
+          onClose={() => {
+            setAutoAdvance(false);
+            setActivePicker(null);
+          }}
+        />
+      ) : activePicker === "toWallet" ? (
+        <OptionPickerSheet
+          title="To Account"
+          selectedId={toWalletId}
+          options={activeWallets
+            .filter((w) => w.id !== walletId)
+            .map((w) => ({
+              id: w.id,
+              label: w.name,
+              color: w.color,
+              sublabel: formatCurrency(w.balance, currency),
+            }))}
+          onSelect={handleSelectToWallet}
+          onClose={() => {
+            setAutoAdvance(false);
+            setActivePicker(null);
+          }}
+        />
+      ) : activePicker === "category" ? (
+        <OptionPickerSheet
+          title="Select Category"
+          selectedId={categoryId}
+          options={[
+            ...filteredCategories.map((c) => ({
+              id: c.id,
+              label: c.name,
+              color: c.color,
+            })),
+            { id: "", label: "Uncategorized", color: "#64748b" },
+          ]}
+          onSelect={handleSelectCategory}
+          onClose={() => {
+            setAutoAdvance(false);
+            setActivePicker(null);
+          }}
+          allowCreateCategory={type === "income" ? "income" : "expense"}
+          onCreateCategory={async (newName) => {
+            const catType = type === "income" ? "income" : "expense";
+            await addCategory(
+              newName,
+              catType,
+              catType === "income" ? "#10b981" : "#f97316"
+            );
+          }}
+        />
+      ) : activePicker === "amount" ? (
+        <AmountKeypadSheet
+          value={amount}
+          currency={currency}
+          onChange={setAmount}
+          onDone={handleAmountDone}
+          onClose={() => {
+            setAutoAdvance(false);
+            setActivePicker(null);
+          }}
+        />
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {/* 1. Date */}
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition"
+            onClick={() => {
+              setAutoAdvance(false);
+              setActivePicker("date");
+            }}
+            className="w-full flex items-center justify-between rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
           >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Type Switcher */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#090d16] p-1 border border-slate-800 mb-4">
-          {(
-            [
-              { id: "expense", label: "Expense", active: "bg-rose-500/20 text-rose-300 border border-rose-500/30" },
-              { id: "income", label: "Income", active: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" },
-              { id: "transfer", label: "Transfer", active: "bg-sky-500/20 text-sky-300 border border-sky-500/30" },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => handleTypeChange(t.id)}
-              className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
-                type === t.id ? t.active : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Amount */}
-          <div>
-            <label className="text-xs font-medium text-slate-400">
-              Amount ({currencyMeta.code})
-            </label>
-            <div className="relative mt-1">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
-                {currencyMeta.symbol}
-              </span>
-              <input
-                type="number"
-                step="any"
-                min="0.01"
-                required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="0"
-                className="w-full rounded-xl bg-[#090d16] border border-slate-800 pl-12 pr-4 py-3 text-xl font-bold text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-          </div>
-
-          {/* Wallet(s) */}
-          <div className={type === "transfer" ? "grid grid-cols-2 gap-3" : "space-y-2"}>
             <div>
-              <label className="text-xs font-medium text-slate-400">
-                {type === "transfer" ? "From Wallet" : "Wallet"}
-              </label>
-              {type !== "transfer" && quickWallets.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
-                  {quickWallets.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => setWalletId(w.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition active:scale-95 cursor-pointer ${
-                        walletId === w.id
-                          ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-200"
-                          : "bg-[#090d16] border-slate-800 text-slate-300 hover:border-slate-700"
-                      }`}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: w.color }}
-                      />
-                      {w.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <select
-                value={walletId}
-                onChange={(e) => setWalletId(e.target.value)}
-                className="mt-1 w-full rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
-              >
-                {activeWallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
+              <span className="text-[11px] font-medium text-slate-500 block">
+                Date
+              </span>
+              <span className="text-sm font-medium text-white">
+                {formatDisplayDate(date)}
+              </span>
             </div>
+            <Calendar className="h-4 w-4 text-slate-400" />
+          </button>
+
+          {/* 2. Account (& To Account for Transfer) */}
+          <div className={type === "transfer" ? "grid grid-cols-2 gap-2.5" : ""}>
+            <button
+              type="button"
+              onClick={() => {
+                setAutoAdvance(false);
+                setActivePicker("wallet");
+              }}
+              className="w-full flex items-center justify-between gap-2 rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+            >
+              <div className="min-w-0">
+                <span className="text-[11px] font-medium text-slate-500 block">
+                  {type === "transfer" ? "From Account" : "Account"}
+                </span>
+                <span className="inline-flex items-center gap-2 text-sm font-medium text-white truncate">
+                  {selectedWallet && (
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: selectedWallet.color }}
+                    />
+                  )}
+                  <span className="truncate">
+                    {selectedWallet?.name ?? "Select account"}
+                  </span>
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+            </button>
 
             {type === "transfer" && (
-              <div>
-                <label className="text-xs font-medium text-slate-400">To Wallet</label>
-                <select
-                  value={toWalletId}
-                  onChange={(e) => setToWalletId(e.target.value)}
-                  className="mt-1 w-full rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
-                >
-                  <option value="">Select destination</option>
-                  {activeWallets
-                    .filter((w) => w.id !== walletId)
-                    .map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoAdvance(false);
+                  setActivePicker("toWallet");
+                }}
+                className="w-full flex items-center justify-between gap-2 rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    To Account
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-sm font-medium text-white truncate">
+                    {selectedToWallet && (
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: selectedToWallet.color }}
+                      />
+                    )}
+                    <span className="truncate">
+                      {selectedToWallet?.name ?? "Select account"}
+                    </span>
+                  </span>
+                </div>
+                <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+              </button>
             )}
           </div>
 
-          {/* Category */}
+          {/* 3. Category */}
           {type !== "transfer" && (
-            <div>
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-slate-400">Category</label>
-                <button
-                  type="button"
-                  onClick={() => setNewCatOpen((v) => !v)}
-                  className="inline-flex items-center gap-1 text-xs text-emerald-400 hover:text-emerald-300"
-                >
-                  <Plus className="h-3 w-3" />
-                  New category
-                </button>
-              </div>
-              {newCatOpen && (
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    type="text"
-                    value={newCatName}
-                    onChange={(e) => setNewCatName(e.target.value)}
-                    placeholder="Category name"
-                    className="flex-1 rounded-xl bg-[#090d16] border border-slate-800 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+            <button
+              type="button"
+              onClick={() => {
+                setAutoAdvance(false);
+                setActivePicker("category");
+              }}
+              className="w-full flex items-center justify-between gap-2 rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+            >
+              <div className="min-w-0">
+                <span className="text-[11px] font-medium text-slate-500 block">
+                  Category
+                </span>
+                <span className="inline-flex items-center gap-2 text-sm font-medium text-white truncate">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: selectedCategory?.color ?? "#64748b",
+                    }}
                   />
-                  <button
-                    type="button"
-                    onClick={handleQuickCategory}
-                    className="rounded-xl bg-emerald-500/20 border border-emerald-500/30 px-3 py-1.5 text-xs font-medium text-emerald-300"
-                  >
-                    Add
-                  </button>
-                </div>
-              )}
-              {quickCategories.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
-                  {quickCategories.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setCategoryId(c.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition active:scale-95 cursor-pointer ${
-                        categoryId === c.id
-                          ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-200"
-                          : "bg-[#090d16] border-slate-800 text-slate-300 hover:border-slate-700"
-                      }`}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: c.color }}
-                      />
-                      {c.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="mt-1 w-full rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
-              >
-                <option value="">Uncategorized</option>
-                {filteredCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+                  <span className="truncate">
+                    {selectedCategory?.name ?? "Uncategorized"}
+                  </span>
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+            </button>
           )}
 
-          {/* Date & Note */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-medium text-slate-400">Date</label>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="mt-1 w-full rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
-              />
+          {/* 4. Amount */}
+          <button
+            type="button"
+            onClick={() => {
+              setAutoAdvance(false);
+              setActivePicker("amount");
+            }}
+            className="w-full flex items-center justify-between gap-2 rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+          >
+            <div className="min-w-0">
+              <span className="text-[11px] font-medium text-slate-500 block">
+                Amount
+              </span>
+              <span
+                className={`text-lg font-bold font-mono tabular-nums ${
+                  amount && Number(amount) > 0 ? "text-white" : "text-slate-500"
+                }`}
+              >
+                {formattedAmount}
+              </span>
             </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400">Note</label>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Optional note..."
-                className="mt-1 w-full rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
+            <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+          </button>
+
+          {/* 5. Note */}
+          <div>
+            <label className="text-[11px] font-medium text-slate-500 block mb-1">
+              Note
+            </label>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Optional note..."
+              className="w-full rounded-xl bg-[#090d16] border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+            />
           </div>
 
           {error && (
@@ -473,6 +573,7 @@ function TransactionModalInner({
             </button>
           </div>
         </form>
+      )}
     </div>
   );
 }
