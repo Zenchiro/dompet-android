@@ -2,6 +2,11 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.14.0] - 2026-12-08
+### Improved
+- Switched Dashboard navigation icon to a `Home` icon on mobile bottom bar and desktop sidebar.
+- Added a **Today** date-pacing marker line on Total Monthly Budget and Category Budget progress bars (with a `Today` pointer tag above the total bar), plus Remaining (`left` / `Over`) figures.
+
 ## [1.13.0] - 2026-12-08
 ### Improved
 - Expanded mobile bottom navigation buttons to full-width/height hit targets with zero dead space between icons.

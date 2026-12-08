@@ -7,7 +7,7 @@ import {
   ArrowLeftRight,
   Cloud,
   CloudOff,
-  LayoutDashboard,
+  Home,
   LogOut,
   PieChart,
   Plus,
@@ -19,7 +19,7 @@ import { useFinance } from "./finance-provider";
 import { TransactionModal } from "./transaction-modal";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/", label: "Dashboard", icon: Home },
   { href: "/transactions", label: "Ledger", icon: ArrowLeftRight },
   { href: "/wallets", label: "Wallets", icon: Wallet },
   { href: "/budgets", label: "Budgets", icon: PieChart },

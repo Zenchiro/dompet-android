@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.13.0";
+export const APP_VERSION = "1.14.0";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.14.0",
+    date: "2026-12-08",
+    title: "Home Icon & Budget Today Pacing Line",
+    changes: [
+      "Changed Dashboard navigation icon to a Home icon across mobile and desktop",
+      "Added 'Today' date-pacing marker line on Total and Category budget bars for the active month",
+      "Added Remaining ('left' / 'Over') readout on budget cards",
+    ],
+  },
   {
     version: "1.13.0",
     date: "2026-12-08",

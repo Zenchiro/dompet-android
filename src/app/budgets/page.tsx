@@ -14,14 +14,17 @@ export default function BudgetsPage() {
 
   const [month, setMonth] = useState("");
   const [defaultMonth, setDefaultMonth] = useState("");
+  const [todayDayPct, setTodayDayPct] = useState<number | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   React.useEffect(() => {
     const id = requestAnimationFrame(() => {
       const d = new Date();
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
       setDefaultMonth(ym);
       setMonth(ym);
+      setTodayDayPct(Math.min(100, Math.max(0, (d.getDate() / daysInMonth) * 100)));
     });
     return () => cancelAnimationFrame(id);
   }, []);
@@ -30,6 +33,7 @@ export default function BudgetsPage() {
   const selectedMonthNum = month ? Number(month.slice(5, 7)) : 1;
 
   const isCustomMonth = Boolean(defaultMonth && month && month !== defaultMonth);
+  const showTodayMarker = Boolean(todayDayPct !== null && month && month === defaultMonth);
   const selectedMonthLabel = month
     ? new Date(selectedYear, selectedMonthNum - 1, 1).toLocaleDateString("en-US", {
         month: "long",
@@ -182,9 +186,25 @@ export default function BudgetsPage() {
               <p className="text-2xl font-bold text-white font-mono tabular-nums mt-1">
                 {formatCurrency(totalSpent, currency)}
               </p>
-              <p className="text-xs text-slate-400 font-mono tabular-nums mt-0.5">
-                of {formatCurrency(totalBudgeted, currency)}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono tabular-nums mt-0.5">
+                <span className="text-slate-400">
+                  of {formatCurrency(totalBudgeted, currency)}
+                </span>
+                {totalBudgeted > 0 && (
+                  <span
+                    className={
+                      totalBudgeted - totalSpent >= 0
+                        ? "text-emerald-400"
+                        : "text-rose-400"
+                    }
+                  >
+                    •{" "}
+                    {totalBudgeted - totalSpent >= 0
+                      ? `${formatCurrency(totalBudgeted - totalSpent, currency)} left`
+                      : `Over by ${formatCurrency(totalSpent - totalBudgeted, currency)}`}
+                  </span>
+                )}
+              </div>
             </div>
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 ${
@@ -198,17 +218,37 @@ export default function BudgetsPage() {
               {totalPct}% used
             </span>
           </div>
-          <div className="h-2.5 w-full rounded-full bg-[#090d16] overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ease-out ${
-                totalPct > 100
-                  ? "bg-rose-500"
-                  : totalPct >= 80
-                  ? "bg-amber-500"
-                  : "bg-emerald-500"
-              }`}
-              style={{ width: `${Math.min(100, totalPct)}%` }}
-            />
+
+          <div className={showTodayMarker ? "pt-6 relative" : "relative"}>
+            {showTodayMarker && todayDayPct !== null && (
+              <div
+                style={{ left: `clamp(24px, ${todayDayPct}%, calc(100% - 24px))` }}
+                className="absolute top-0 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+              >
+                <span className="rounded-md bg-slate-700/95 px-2 py-0.5 text-[10px] font-semibold text-slate-100 shadow">
+                  Today
+                </span>
+                <span className="w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-slate-700/95" />
+              </div>
+            )}
+            <div className="relative h-3 w-full rounded-full bg-[#090d16] overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ease-out ${
+                  totalPct > 100
+                    ? "bg-rose-500"
+                    : totalPct >= 80
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
+                }`}
+                style={{ width: `${Math.min(100, totalPct)}%` }}
+              />
+              {showTodayMarker && todayDayPct !== null && (
+                <div
+                  style={{ left: `${todayDayPct}%` }}
+                  className="absolute inset-y-0 w-0.5 bg-white/85 shadow-[0_0_4px_rgba(255,255,255,0.6)] pointer-events-none"
+                />
+              )}
+            </div>
           </div>
         </div>
 
@@ -217,6 +257,7 @@ export default function BudgetsPage() {
           {monthBudgets.map((b) => {
             const over = b.pct > 100;
             const warn = b.pct >= 80 && !over;
+            const remaining = b.amount - b.spent;
             return (
               <button
                 key={b.id}
@@ -247,18 +288,34 @@ export default function BudgetsPage() {
                   </span>
                 </div>
 
-                <div className="h-2 w-full rounded-full bg-[#090d16] overflow-hidden">
+                <div className="relative h-2.5 w-full rounded-full bg-[#090d16] overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ease-out ${
                       over ? "bg-rose-500" : warn ? "bg-amber-500" : "bg-emerald-500"
                     }`}
                     style={{ width: `${Math.min(100, b.pct)}%` }}
                   />
+                  {showTodayMarker && todayDayPct !== null && (
+                    <div
+                      style={{ left: `${todayDayPct}%` }}
+                      className="absolute inset-y-0 w-0.5 bg-white/80 pointer-events-none"
+                    />
+                  )}
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-400 font-mono tabular-nums">
-                  <span>Spent: {formatCurrency(b.spent, currency)}</span>
-                  <span>Limit: {formatCurrency(b.amount, currency)}</span>
+                <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                  <span className="text-slate-400 truncate">
+                    {formatCurrency(b.spent, currency)} / {formatCurrency(b.amount, currency)}
+                  </span>
+                  <span
+                    className={`shrink-0 font-medium ${
+                      remaining >= 0 ? "text-emerald-400" : "text-rose-400"
+                    }`}
+                  >
+                    {remaining >= 0
+                      ? `${formatCurrency(remaining, currency)} left`
+                      : `Over ${formatCurrency(Math.abs(remaining), currency)}`}
+                  </span>
                 </div>
               </button>
             );
