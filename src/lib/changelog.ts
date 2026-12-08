@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.10.0";
+export const APP_VERSION = "1.11.0";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.11.0",
+    date: "2026-12-08",
+    title: "Fluid GPU-Accelerated Animations",
+    changes: [
+      "Added slide-up bottom sheets on mobile and scale-in modals on desktop",
+      "Added smooth page transitions and collapsible panel animations for Calendar, Filters, and Changelog",
+      "Added 500ms ease-out bar transitions on Cashflow & Budget charts and tactile press feedback",
+    ],
+  },
   {
     version: "1.10.0",
     date: "2026-12-08",

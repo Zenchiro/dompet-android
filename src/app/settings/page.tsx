@@ -470,7 +470,7 @@ export default function SettingsPage() {
           </button>
 
           {changelogOpen && (
-            <div className="pt-3 border-t border-slate-800/80 space-y-4 max-h-96 overflow-y-auto pr-1">
+            <div className="pt-3 border-t border-slate-800/80 space-y-4 max-h-96 overflow-y-auto pr-1 animate-panel">
               {CHANGELOG.map((entry) => (
                 <div key={entry.version} className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
@@ -494,8 +494,8 @@ export default function SettingsPage() {
       </div>
 
       {resetModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-rose-500/30 p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 animate-backdrop">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-rose-500/30 p-6 shadow-2xl space-y-4 animate-sheet">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-rose-400">
                 <AlertTriangle className="h-5 w-5" />

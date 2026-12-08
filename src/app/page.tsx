@@ -237,7 +237,7 @@ export default function DashboardPage() {
 
         {/* Collapsible Month / Year Picker */}
         {calendarOpen && (
-          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2 animate-panel">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"

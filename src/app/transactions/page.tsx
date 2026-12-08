@@ -242,7 +242,7 @@ export default function TransactionsPage() {
 
         {/* Collapsible Search & Filters */}
         {filtersOpen && (
-          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-4 space-y-3">
+          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-4 space-y-3 animate-panel">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="relative">
                 <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -456,7 +456,7 @@ export default function TransactionsPage() {
                       key={tx.id}
                       type="button"
                       onClick={() => setEditingTx(tx)}
-                      className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-800/25 active:bg-slate-800/40 transition cursor-pointer"
+                      className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-slate-800/25 active:bg-slate-800/40 active:scale-[0.99] transition cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div

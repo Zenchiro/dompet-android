@@ -213,8 +213,8 @@ function TransactionModalInner({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 animate-backdrop">
+      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto animate-sheet">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-white">
             {editing ? "Edit Transaction" : "New Transaction"}
@@ -286,7 +286,7 @@ function TransactionModalInner({
                       key={w.id}
                       type="button"
                       onClick={() => setWalletId(w.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition active:scale-95 cursor-pointer ${
                         walletId === w.id
                           ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-200"
                           : "bg-[#090d16] border-slate-800 text-slate-300 hover:border-slate-700"
@@ -374,7 +374,7 @@ function TransactionModalInner({
                       key={c.id}
                       type="button"
                       onClick={() => setCategoryId(c.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition active:scale-95 cursor-pointer ${
                         categoryId === c.id
                           ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-200"
                           : "bg-[#090d16] border-slate-800 text-slate-300 hover:border-slate-700"

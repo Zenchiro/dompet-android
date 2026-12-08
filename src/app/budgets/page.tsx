@@ -180,7 +180,7 @@ export default function BudgetsPage() {
 
         {/* Collapsible Month / Year Picker */}
         {calendarOpen && (
-          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2 animate-panel">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -274,7 +274,7 @@ export default function BudgetsPage() {
           </div>
           <div className="h-2.5 w-full rounded-full bg-[#090d16] overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${
+              className={`h-full rounded-full transition-all duration-500 ease-out ${
                 totalPct > 100
                   ? "bg-rose-500"
                   : totalPct >= 80
@@ -330,7 +330,7 @@ export default function BudgetsPage() {
 
                 <div className="h-2 w-full rounded-full bg-[#090d16] overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all ${
+                    className={`h-full rounded-full transition-all duration-500 ease-out ${
                       over ? "bg-rose-500" : warn ? "bg-amber-500" : "bg-emerald-500"
                     }`}
                     style={{ width: `${Math.min(100, b.pct)}%` }}
@@ -354,8 +354,8 @@ export default function BudgetsPage() {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 animate-backdrop">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-6 shadow-2xl space-y-4 animate-sheet">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-white">Set Category Budget</h2>
               <button

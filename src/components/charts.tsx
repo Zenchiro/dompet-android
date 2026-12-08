@@ -58,11 +58,11 @@ export function CashflowBarChart({
 
                 <div
                   style={{ height: `${Math.max(incPct, d.income > 0 ? 6 : 2)}%` }}
-                  className="w-3 sm:w-4 rounded-t-md bg-emerald-400/90 group-hover:bg-emerald-300 transition-all"
+                  className="w-3 sm:w-4 rounded-t-md bg-emerald-400/90 group-hover:bg-emerald-300 transition-all duration-500 ease-out"
                 />
                 <div
                   style={{ height: `${Math.max(expPct, d.expense > 0 ? 6 : 2)}%` }}
-                  className="w-3 sm:w-4 rounded-t-md bg-rose-400/90 group-hover:bg-rose-300 transition-all"
+                  className="w-3 sm:w-4 rounded-t-md bg-rose-400/90 group-hover:bg-rose-300 transition-all duration-500 ease-out"
                 />
               </div>
               <span className="text-[11px] font-medium text-slate-400">{d.label}</span>
@@ -159,7 +159,7 @@ export function CategoryDonutChart({
             type="button"
             onClick={() => onSelectCategory?.(s.id)}
             className={`w-full flex items-center justify-between text-xs gap-2 rounded-lg px-1.5 py-1 text-left transition ${
-              onSelectCategory ? "hover:bg-slate-800/50 cursor-pointer" : "cursor-default"
+              onSelectCategory ? "hover:bg-slate-800/50 active:scale-[0.98] cursor-pointer" : "cursor-default"
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">

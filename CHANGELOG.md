@@ -2,6 +2,10 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.11.0] - 2026-12-08
+### Improved
+- Pure-CSS GPU-accelerated animations (`prefers-reduced-motion` aware): mobile bottom-sheet slide-up, desktop modal pop-in, smooth tab transitions, collapsible panel animations, 500ms chart/budget bar fills, and tactile tap feedback.
+
 ## [1.10.0] - 2026-12-08
 ### Added
 - 1-tap Wallet & Category chips and a **Duplicate** button in the Transaction modal.
