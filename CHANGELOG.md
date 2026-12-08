@@ -2,6 +2,12 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.13.0] - 2026-12-08
+### Improved
+- Expanded mobile bottom navigation buttons to full-width/height hit targets with zero dead space between icons.
+- Made Wallet cards tap-to-edit (moving Archive & Delete inside the modal and keeping only the Eye Net Worth toggle outside).
+- Replaced separate Month/Year selects with a unified `< Dec 2026 >` bar that opens a 4×3 Month + `< Year >` picker modal (with `THIS MONTH` shortcut) across Dashboard, Ledger, and Budgets.
+
 ## [1.12.0] - 2026-12-08
 ### Improved
 - Streamlined mobile bottom bar to 4 icon-only tabs (Dashboard, Ledger, Wallets, Budgets) without text labels.

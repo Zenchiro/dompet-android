@@ -1,26 +1,12 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Calendar, ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
+import { Calendar, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useFinance } from "@/components/finance-provider";
 import { formatCurrency } from "@/lib/currency";
 import { AnimatedModal } from "@/components/animated-modal";
-
-const MONTH_NAMES = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+import { MonthPickerBar } from "@/components/month-picker";
 
 export default function BudgetsPage() {
   const { budgets, categories, transactions, currency, upsertBudget, deleteBudget } =
@@ -42,26 +28,6 @@ export default function BudgetsPage() {
 
   const selectedYear = month ? Number(month.slice(0, 4)) : 0;
   const selectedMonthNum = month ? Number(month.slice(5, 7)) : 1;
-
-  const availableYears = useMemo(() => {
-    const years = new Set<number>();
-    if (selectedYear) years.add(selectedYear);
-    for (const b of budgets) {
-      const y = Number(b.month.slice(0, 4));
-      if (Number.isFinite(y) && y > 1900) years.add(y);
-    }
-    for (const t of transactions) {
-      const y = Number(t.date.slice(0, 4));
-      if (Number.isFinite(y) && y > 1900) years.add(y);
-    }
-    return Array.from(years).sort((a, b) => b - a);
-  }, [budgets, transactions, selectedYear]);
-
-  function shiftMonth(delta: number) {
-    if (!month) return;
-    const d = new Date(selectedYear, selectedMonthNum - 1 + delta, 1);
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-  }
 
   const isCustomMonth = Boolean(defaultMonth && month && month !== defaultMonth);
   const selectedMonthLabel = month
@@ -201,72 +167,11 @@ export default function BudgetsPage() {
 
         {/* Collapsible Month / Year Picker */}
         {calendarOpen && (
-          <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2 animate-panel">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => shiftMonth(-1)}
-                aria-label="Previous month"
-                className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800 p-2 text-slate-300 transition cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-
-              <select
-                value={selectedMonthNum}
-                onChange={(e) =>
-                  selectedYear &&
-                  setMonth(
-                    `${selectedYear}-${String(Number(e.target.value)).padStart(2, "0")}`
-                  )
-                }
-                aria-label="Select month"
-                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
-              >
-                {MONTH_NAMES.map((name, idx) => (
-                  <option key={name} value={idx + 1}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={selectedYear}
-                onChange={(e) =>
-                  setMonth(
-                    `${Number(e.target.value)}-${String(selectedMonthNum).padStart(2, "0")}`
-                  )
-                }
-                aria-label="Select year"
-                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
-              >
-                {availableYears.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => shiftMonth(1)}
-                aria-label="Next month"
-                className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800 p-2 text-slate-300 transition cursor-pointer"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-
-            {isCustomMonth && (
-              <button
-                type="button"
-                onClick={() => setMonth(defaultMonth)}
-                className="rounded-xl px-3 py-2 text-xs font-medium bg-[#090d16] border border-slate-800 text-emerald-300 hover:bg-slate-800 transition cursor-pointer"
-              >
-                Back to This Month
-              </button>
-            )}
-          </div>
+          <MonthPickerBar
+            value={month}
+            onChange={setMonth}
+            className="animate-panel"
+          />
         )}
 
         {/* Overall Summary */}

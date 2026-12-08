@@ -9,7 +9,6 @@ import {
   Eye,
   EyeOff,
   Landmark,
-  Pencil,
   Smartphone,
   Tag,
   Trash2,
@@ -41,6 +40,8 @@ export default function WalletsPage() {
   const [color, setColor] = useState(COLORS[0]);
   const [includeInNetWorth, setIncludeInNetWorth] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
@@ -61,6 +62,7 @@ export default function WalletsPage() {
     setBalance("0");
     setColor(COLORS[0]);
     setIncludeInNetWorth(true);
+    setConfirmDelete(false);
     setError(null);
     setModalOpen(true);
   }
@@ -72,8 +74,42 @@ export default function WalletsPage() {
     setBalance(String(w.balance));
     setColor(w.color);
     setIncludeInNetWorth(w.include_in_net_worth !== false);
+    setConfirmDelete(false);
     setError(null);
     setModalOpen(true);
+  }
+
+  async function handleArchiveFromModal() {
+    if (!editing) return;
+    setError(null);
+    setSaving(true);
+    try {
+      await updateWallet(editing.id, { is_archived: !editing.is_archived });
+      setModalOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update wallet");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteFromModal() {
+    if (!editing) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setError(null);
+    setDeleting(true);
+    try {
+      await deleteWallet(editing.id);
+      setModalOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete wallet");
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function handleToggleNetWorth(w: Wallet) {
@@ -159,7 +195,16 @@ export default function WalletsPage() {
             return (
               <div
                 key={w.id}
-                className={`relative overflow-hidden rounded-2xl bg-[#0f1624] border border-slate-800/80 hover:border-slate-700/80 p-5 flex flex-col justify-between gap-4 transition ${
+                role="button"
+                tabIndex={0}
+                onClick={() => openEdit(w)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openEdit(w);
+                  }
+                }}
+                className={`relative overflow-hidden rounded-2xl bg-[#0f1624] border border-slate-800/80 hover:border-slate-700/80 active:scale-[0.99] p-5 flex flex-col justify-between gap-4 transition cursor-pointer ${
                   w.is_archived ? "opacity-55" : ""
                 }`}
               >
@@ -179,62 +224,44 @@ export default function WalletsPage() {
                       <h3 className="text-base font-semibold text-white truncate">
                         {w.name}
                       </h3>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="text-xs text-slate-400">{typeMeta.label}</p>
                         {!included && (
                           <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
                             Excluded
                           </span>
                         )}
+                        {w.is_archived && (
+                          <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">
+                            Archived
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleNetWorth(w)}
-                      title={
-                        included
-                          ? "Included in Net Worth (click to exclude)"
-                          : "Excluded from Net Worth (click to include)"
-                      }
-                      className={`rounded-lg p-1.5 transition ${
-                        included
-                          ? "text-emerald-400 hover:bg-slate-800"
-                          : "text-slate-500 hover:text-slate-300 hover:bg-slate-800"
-                      }`}
-                    >
-                      {included ? (
-                        <Eye className="h-3.5 w-3.5" />
-                      ) : (
-                        <EyeOff className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(w)}
-                      title="Edit wallet"
-                      className="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-slate-800"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateWallet(w.id, { is_archived: !w.is_archived })}
-                      title={w.is_archived ? "Unarchive" : "Archive"}
-                      className="rounded-lg p-1.5 text-slate-400 hover:text-amber-400 hover:bg-slate-800"
-                    >
-                      <Archive className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteWallet(w.id)}
-                      title="Delete wallet"
-                      className="rounded-lg p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleNetWorth(w);
+                    }}
+                    title={
+                      included
+                        ? "Included in Net Worth (click to exclude)"
+                        : "Excluded from Net Worth (click to include)"
+                    }
+                    className={`rounded-lg p-2 transition shrink-0 cursor-pointer ${
+                      included
+                        ? "text-emerald-400 hover:bg-slate-800"
+                        : "text-slate-500 hover:text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    {included ? (
+                      <Eye className="h-4 w-4" />
+                    ) : (
+                      <EyeOff className="h-4 w-4" />
+                    )}
+                  </button>
                 </div>
 
                 <div className="pt-2 border-t border-slate-800/70 flex items-baseline justify-between">
@@ -353,13 +380,45 @@ export default function WalletsPage() {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 text-sm transition cursor-pointer"
-              >
-                {saving ? "Saving..." : editing ? "Save Changes" : "Create Wallet"}
-              </button>
+              <div className="flex items-center gap-2 pt-1">
+                {editing && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={saving || deleting}
+                      onClick={handleDeleteFromModal}
+                      title="Delete wallet"
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                        confirmDelete
+                          ? "bg-rose-500 hover:bg-rose-400 border-rose-500 text-white"
+                          : "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300"
+                      }`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      {deleting ? "..." : confirmDelete ? "Confirm" : ""}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving || deleting}
+                      onClick={handleArchiveFromModal}
+                      title={editing.is_archived ? "Unarchive wallet" : "Archive wallet"}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold border border-slate-700 bg-[#090d16] hover:bg-slate-800 text-amber-300 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Archive className="h-4 w-4" />
+                      <span className="hidden sm:inline">
+                        {editing.is_archived ? "Unarchive" : "Archive"}
+                      </span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="submit"
+                  disabled={saving || deleting}
+                  className="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 text-sm transition cursor-pointer"
+                >
+                  {saving ? "Saving..." : editing ? "Save Changes" : "Create Wallet"}
+                </button>
+              </div>
             </form>
       </AnimatedModal>
     </AppShell>

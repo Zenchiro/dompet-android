@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.12.0";
+export const APP_VERSION = "1.13.0";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.13.0",
+    date: "2026-12-08",
+    title: "Full-Width Nav, Tap-to-Edit Wallets & Month Grid Picker",
+    changes: [
+      "Expanded mobile bottom bar tabs to full-width/height hit targets with zero gaps between icons",
+      "Made Wallet cards tap-to-edit with Archive & Delete inside the modal (leaving only the Eye toggle outside)",
+      "Replaced separate Month/Year dropdowns with a unified < Dec 2026 > bar and 4x3 Month/Year picker modal across Dashboard, Ledger, and Budgets",
+    ],
+  },
   {
     version: "1.12.0",
     date: "2026-12-08",

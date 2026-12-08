@@ -262,8 +262,8 @@ export function AppShell({
         </div>
       </main>
 
-      {/* Mobile Bottom Nav (4 icon-only tabs) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0c121e]/95 backdrop-blur-xl border-t border-slate-800/80 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center justify-around">
+      {/* Mobile Bottom Nav (4 icon-only tabs, full-width hit targets) */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0c121e]/95 backdrop-blur-xl border-t border-slate-800/80 px-1 pt-1 pb-[calc(0.35rem+env(safe-area-inset-bottom))] grid grid-cols-4">
         {MOBILE_NAV_ITEMS.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
@@ -273,7 +273,7 @@ export function AppShell({
               href={item.href}
               aria-label={item.label}
               title={item.label}
-              className={`flex items-center justify-center rounded-xl p-2.5 transition ${
+              className={`w-full py-3 flex items-center justify-center rounded-xl transition active:scale-95 ${
                 active
                   ? "text-emerald-400 bg-emerald-500/10"
                   : "text-slate-400 hover:text-slate-200"

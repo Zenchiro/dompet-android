@@ -5,14 +5,13 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useFinance } from "@/components/finance-provider";
 import { TransactionModal } from "@/components/transaction-modal";
+import { MonthPickerBar } from "@/components/month-picker";
 import { formatCurrency } from "@/lib/currency";
 import type { Transaction, TransactionType } from "@/lib/types";
 
@@ -78,40 +77,8 @@ export default function TransactionsPage() {
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const availableYears = useMemo(() => {
-    const years = new Set<number>();
-    if (selectedMonth) {
-      years.add(Number(selectedMonth.slice(0, 4)));
-    }
-    for (const t of transactions) {
-      const y = Number(t.date.slice(0, 4));
-      if (Number.isFinite(y) && y > 1900) years.add(y);
-    }
-    return Array.from(years).sort((a, b) => b - a);
-  }, [transactions, selectedMonth]);
-
   const currentYear = selectedMonth ? Number(selectedMonth.slice(0, 4)) : 0;
   const currentMonthNum = selectedMonth ? Number(selectedMonth.slice(5, 7)) : 1;
-
-  function shiftMonth(delta: number) {
-    if (!selectedMonth) return;
-    const d = new Date(currentYear, currentMonthNum - 1 + delta, 1);
-    setSelectedMonth(
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
-    );
-    setShowAllMonths(false);
-  }
-
-  function handleYearChange(year: number) {
-    setSelectedMonth(`${year}-${String(currentMonthNum).padStart(2, "0")}`);
-    setShowAllMonths(false);
-  }
-
-  function handleMonthChange(monthNum: number) {
-    if (!currentYear) return;
-    setSelectedMonth(`${currentYear}-${String(monthNum).padStart(2, "0")}`);
-    setShowAllMonths(false);
-  }
 
   const walletMap = useMemo(
     () => new Map(wallets.map((w) => [w.id, w])),
@@ -314,67 +281,13 @@ export default function TransactionsPage() {
         )}
 
         {/* Month / Year Switcher */}
-        <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => shiftMonth(-1)}
-              aria-label="Previous month"
-              className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800 p-2 text-slate-300 transition cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-
-            <select
-              value={currentMonthNum}
-              onChange={(e) => handleMonthChange(Number(e.target.value))}
-              aria-label="Select month"
-              className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
-            >
-              {MONTH_NAMES.map((name, idx) => (
-                <option key={name} value={idx + 1}>
-                  {name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={currentYear}
-              onChange={(e) => handleYearChange(Number(e.target.value))}
-              aria-label="Select year"
-              className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
-            >
-              {availableYears.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={() => shiftMonth(1)}
-              aria-label="Next month"
-              className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800 p-2 text-slate-300 transition cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const now = new Date();
-                setSelectedMonth(
-                  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
-                );
-                setShowAllMonths(false);
-              }}
-              className="rounded-xl px-3 py-2 text-xs font-medium bg-[#090d16] border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-            >
-              This Month
-            </button>
+        <MonthPickerBar
+          value={selectedMonth}
+          onChange={(next) => {
+            setSelectedMonth(next);
+            setShowAllMonths(false);
+          }}
+          rightSlot={
             <button
               type="button"
               onClick={() => setShowAllMonths((v) => !v)}
@@ -384,10 +297,10 @@ export default function TransactionsPage() {
                   : "bg-[#090d16] border-slate-800 text-slate-400 hover:text-white"
               }`}
             >
-              {showAllMonths ? "Showing All Time" : "All"}
+              {showAllMonths ? "All Time" : "All"}
             </button>
-          </div>
-        </div>
+          }
+        />
 
         {/* Summary Bar */}
         <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
