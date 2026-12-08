@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.14.0";
+export const APP_VERSION = "1.15.0";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.15.0",
+    date: "2026-12-08",
+    title: "Incremental Delta Sync & Live Payload Merging",
+    changes: [
+      "Upgraded cloud sync to fetch only rows updated since your last sync cursor instead of re-downloading all 1,400+ rows on app open",
+      "Added soft-delete (deleted_at) support and updated balance triggers so deletions sync cleanly across devices",
+      "Upgraded Supabase Realtime to merge changed rows directly in memory with zero extra re-fetch queries",
+    ],
+  },
   {
     version: "1.14.0",
     date: "2026-12-08",

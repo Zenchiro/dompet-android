@@ -2,6 +2,12 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.15.0] - 2026-12-08
+### Improved
+- **Incremental Delta Sync**: Fetches only rows modified since the last sync cursor (`updated_at > cursor`) instead of re-downloading your full history on every app open.
+- **Realtime Payload Merging**: Merges live `postgres_changes` payloads directly into local state with zero extra queries.
+- **Soft-Delete Support**: Added `deleted_at` columns and updated `sync_wallet_balance()` trigger so deletions sync cleanly across devices.
+
 ## [1.14.0] - 2026-12-08
 ### Improved
 - Switched Dashboard navigation icon to a `Home` icon on mobile bottom bar and desktop sidebar.

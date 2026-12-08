@@ -24,6 +24,7 @@ create table if not exists public.wallets (
   icon text not null default 'wallet',
   is_archived boolean not null default false,
   include_in_net_worth boolean not null default true,
+  deleted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -36,7 +37,9 @@ create table if not exists public.categories (
   type text not null check (type in ('income', 'expense')),
   color text not null default '#6366f1',
   icon text not null default 'tag',
-  created_at timestamptz not null default now()
+  deleted_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 -- 4. Transactions (Income, Expense, Transfer)
@@ -50,6 +53,7 @@ create table if not exists public.transactions (
   category_id uuid references public.categories(id) on delete set null,
   note text not null default '',
   date date not null default current_date,
+  deleted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -61,15 +65,17 @@ create table if not exists public.budgets (
   category_id uuid not null references public.categories(id) on delete cascade,
   amount numeric(18, 2) not null check (amount > 0),
   month text not null, -- Format: YYYY-MM
+  deleted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (user_id, category_id, month)
 );
 
--- Indexes for fast queries
+-- Indexes for fast queries & delta sync
 create index if not exists idx_wallets_user on public.wallets(user_id);
 create index if not exists idx_categories_user on public.categories(user_id);
 create index if not exists idx_transactions_user_date on public.transactions(user_id, date desc);
+create index if not exists idx_transactions_user_updated on public.transactions(user_id, updated_at);
 create index if not exists idx_budgets_user_month on public.budgets(user_id, month);
 
 -- Row Level Security (RLS)
@@ -94,15 +100,15 @@ create policy "Users can manage own transactions" on public.transactions
 create policy "Users can manage own budgets" on public.budgets
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- Atomic Wallet Balance Sync Trigger on Transactions
+-- Atomic Wallet Balance Sync Trigger on Transactions (supports hard & soft deletes)
 create or replace function public.sync_wallet_balance()
 returns trigger
 language plpgsql
 security definer
 as $$
 begin
-  -- Revert old transaction effect on UPDATE or DELETE
-  if (tg_op = 'DELETE' or tg_op = 'UPDATE') then
+  -- Revert old transaction effect on hard DELETE or active UPDATE
+  if (tg_op = 'DELETE' or (tg_op = 'UPDATE' and old.deleted_at is null)) then
     if old.type = 'income' then
       update public.wallets set balance = balance - old.amount, updated_at = now() where id = old.wallet_id;
     elsif old.type = 'expense' then
@@ -115,8 +121,8 @@ begin
     end if;
   end if;
 
-  -- Apply new transaction effect on INSERT or UPDATE
-  if (tg_op = 'INSERT' or tg_op = 'UPDATE') then
+  -- Apply new transaction effect on active INSERT or active UPDATE
+  if ((tg_op = 'INSERT' and new.deleted_at is null) or (tg_op = 'UPDATE' and new.deleted_at is null)) then
     if new.type = 'income' then
       update public.wallets set balance = balance + new.amount, updated_at = now() where id = new.wallet_id;
     elsif new.type = 'expense' then
