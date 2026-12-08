@@ -5,9 +5,20 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.9.0";
+export const APP_VERSION = "1.10.0";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.10.0",
+    date: "2026-12-08",
+    title: "Quick Chips, Interactive Charts & Offline Queue",
+    changes: [
+      "Added 1-tap Wallet & Category chips and a Duplicate button in the Transaction modal",
+      "Made Dashboard Donut chart slices/legend clickable to jump straight to filtered Ledger",
+      "Added Category filter and 1-tap 'Search across All Time' prompt in Ledger",
+      "Added Offline Mutation Queue in localStorage that auto-syncs when back online",
+    ],
+  },
   {
     version: "1.9.0",
     date: "2026-12-08",

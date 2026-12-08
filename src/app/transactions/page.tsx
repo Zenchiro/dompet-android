@@ -55,6 +55,7 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | TransactionType>("all");
   const [walletFilter, setWalletFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [selectedMonth, setSelectedMonth] = useState("");
   const [showAllMonths, setShowAllMonths] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(100);
@@ -62,10 +63,17 @@ export default function TransactionsPage() {
 
   React.useEffect(() => {
     const id = requestAnimationFrame(() => {
+      const params = new URLSearchParams(window.location.search);
+      const qMonth = params.get("month");
+      const qCategory = params.get("category");
       const now = new Date();
-      setSelectedMonth(
-        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
-      );
+      const defaultYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+      setSelectedMonth(qMonth && /^\d{4}-\d{2}$/.test(qMonth) ? qMonth : defaultYm);
+      if (qCategory) {
+        setCategoryFilter(qCategory);
+        setFiltersOpen(true);
+      }
     });
     return () => cancelAnimationFrame(id);
   }, []);
@@ -126,6 +134,13 @@ export default function TransactionsPage() {
       ) {
         return false;
       }
+      if (categoryFilter !== "all") {
+        if (categoryFilter === "uncategorized") {
+          if (t.category_id !== null) return false;
+        } else if (t.category_id !== categoryFilter) {
+          return false;
+        }
+      }
       if (!showAllMonths && !t.date.startsWith(selectedMonth)) {
         return false;
       }
@@ -144,6 +159,7 @@ export default function TransactionsPage() {
     transactions,
     typeFilter,
     walletFilter,
+    categoryFilter,
     showAllMonths,
     selectedMonth,
     search,
@@ -188,7 +204,10 @@ export default function TransactionsPage() {
   }, [filtered]);
 
   const hasActiveFilters =
-    search.trim().length > 0 || typeFilter !== "all" || walletFilter !== "all";
+    search.trim().length > 0 ||
+    typeFilter !== "all" ||
+    walletFilter !== "all" ||
+    categoryFilter !== "all";
 
   return (
     <AppShell>
@@ -224,7 +243,7 @@ export default function TransactionsPage() {
         {/* Collapsible Search & Filters */}
         {filtersOpen && (
           <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-4 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="relative">
                 <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -259,6 +278,20 @@ export default function TransactionsPage() {
                   </option>
                 ))}
               </select>
+
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="rounded-xl bg-[#090d16] border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">All Categories</option>
+                <option value="uncategorized">Uncategorized</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {hasActiveFilters && (
@@ -269,6 +302,7 @@ export default function TransactionsPage() {
                     setSearch("");
                     setTypeFilter("all");
                     setWalletFilter("all");
+                    setCategoryFilter("all");
                   }}
                   className="text-xs text-slate-400 hover:text-white underline underline-offset-4 cursor-pointer"
                 >
@@ -482,8 +516,20 @@ export default function TransactionsPage() {
           ))}
 
           {groupedByDay.length === 0 && (
-            <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 py-12 text-center text-sm text-slate-500">
-              No transactions found for this period.
+            <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 py-12 px-4 text-center space-y-3">
+              <p className="text-sm text-slate-500">
+                No transactions found for this period.
+              </p>
+              {!showAllMonths && search.trim().length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllMonths(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 px-4 py-2 text-xs font-semibold text-emerald-300 transition cursor-pointer"
+                >
+                  <Search className="h-3.5 w-3.5" />
+                  Search &ldquo;{search.trim()}&rdquo; across All Time
+                </button>
+              )}
             </div>
           )}
 

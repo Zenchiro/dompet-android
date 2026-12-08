@@ -33,6 +33,18 @@ import type {
 const DEMO_STORAGE_KEY = "dompet_demo_state_v1";
 const CLOUD_CACHE_KEY = "dompet_cloud_cache_v1";
 export const LAST_RESET_BACKUP_KEY = "dompet_last_reset_backup_v1";
+const OFFLINE_QUEUE_KEY = "dompet_offline_queue_v1";
+
+type QueuedMutation =
+  | { id: string; kind: "add"; tempId: string; input: TransactionInput }
+  | { id: string; kind: "update"; txId: string; input: TransactionInput }
+  | { id: string; kind: "delete"; txId: string };
+
+function isNetworkError(err: unknown): boolean {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return /failed to fetch|networkerror|network request failed|load failed/i.test(msg);
+}
 
 function generateId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -66,6 +78,7 @@ interface FinanceContextValue extends FinanceState {
   loading: boolean;
   isDemo: boolean;
   syncStatus: SyncStatus;
+  pendingOfflineCount: number;
   lastSyncedAt: string | null;
   currency: CurrencyCode;
   userId: string | null;
@@ -133,8 +146,36 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(isDemo ? "demo" : "syncing");
+  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+
+  const readOfflineQueue = useCallback((): QueuedMutation[] => {
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+      return raw ? (JSON.parse(raw) as QueuedMutation[]) : [];
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const writeOfflineQueue = useCallback((queue: QueuedMutation[]) => {
+    try {
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setPendingOfflineCount(queue.length);
+  }, []);
+
+  const enqueueOfflineMutation = useCallback(
+    (item: QueuedMutation) => {
+      const next = [...readOfflineQueue(), item];
+      writeOfflineQueue(next);
+      setSyncStatus("offline");
+    },
+    [readOfflineQueue, writeOfflineQueue]
+  );
 
   const saveDemoState = useCallback((next: FinanceState) => {
     setState(next);
@@ -254,6 +295,89 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }, 450);
   }, [fetchSupabaseData]);
 
+  const flushingRef = useRef(false);
+  const flushOfflineQueue = useCallback(async () => {
+    if (isDemo || !supabase || !userId || flushingRef.current) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setSyncStatus("offline");
+      return;
+    }
+    const queue = readOfflineQueue();
+    if (queue.length === 0) return;
+
+    flushingRef.current = true;
+    setSyncStatus("syncing");
+    const tempToRealId = new Map<string, string>();
+    const remaining: QueuedMutation[] = [];
+
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      try {
+        if (item.kind === "add") {
+          const { data, error } = await supabase
+            .from("transactions")
+            .insert({
+              user_id: userId,
+              type: item.input.type,
+              amount: item.input.amount,
+              wallet_id: item.input.wallet_id,
+              to_wallet_id:
+                item.input.type === "transfer" ? item.input.to_wallet_id ?? null : null,
+              category_id:
+                item.input.type === "transfer" ? null : item.input.category_id ?? null,
+              note: item.input.note,
+              date: item.input.date,
+            })
+            .select("id")
+            .single();
+          if (error) throw error;
+          if (data?.id) tempToRealId.set(item.tempId, data.id);
+        } else if (item.kind === "update") {
+          const targetId = tempToRealId.get(item.txId) ?? item.txId;
+          const { error } = await supabase
+            .from("transactions")
+            .update({
+              type: item.input.type,
+              amount: item.input.amount,
+              wallet_id: item.input.wallet_id,
+              to_wallet_id:
+                item.input.type === "transfer" ? item.input.to_wallet_id ?? null : null,
+              category_id:
+                item.input.type === "transfer" ? null : item.input.category_id ?? null,
+              note: item.input.note,
+              date: item.input.date,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", targetId)
+            .eq("user_id", userId);
+          if (error) throw error;
+        } else if (item.kind === "delete") {
+          const targetId = tempToRealId.get(item.txId) ?? item.txId;
+          const { error } = await supabase
+            .from("transactions")
+            .delete()
+            .eq("id", targetId)
+            .eq("user_id", userId);
+          if (error) throw error;
+        }
+      } catch (err) {
+        if (isNetworkError(err)) {
+          remaining.push(...queue.slice(i));
+          break;
+        }
+      }
+    }
+
+    writeOfflineQueue(remaining);
+    flushingRef.current = false;
+
+    if (remaining.length === 0) {
+      await fetchSupabaseData();
+    } else {
+      setSyncStatus("offline");
+    }
+  }, [isDemo, supabase, userId, readOfflineQueue, writeOfflineQueue, fetchSupabaseData]);
+
   // Initial load (hydrate from local cache immediately, then revalidate in background)
   useEffect(() => {
     if (isDemo) {
@@ -278,6 +402,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
 
     const id = requestAnimationFrame(() => {
+      setPendingOfflineCount(readOfflineQueue().length);
       try {
         const raw = localStorage.getItem(CLOUD_CACHE_KEY);
         if (raw) {
@@ -291,8 +416,22 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Ignore corrupt cache
       }
-      fetchSupabaseData();
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setSyncStatus("offline");
+        setLoading(false);
+      } else {
+        fetchSupabaseData();
+      }
     });
+
+    const handleOnline = () => {
+      flushOfflineQueue();
+    };
+    const handleOffline = () => {
+      setSyncStatus("offline");
+    };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
     const {
       data: { subscription },
@@ -307,6 +446,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (event === "SIGNED_OUT") {
         try {
           localStorage.removeItem(CLOUD_CACHE_KEY);
+          localStorage.removeItem(OFFLINE_QUEUE_KEY);
         } catch {
           // Ignore
         }
@@ -316,9 +456,20 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelAnimationFrame(id);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
       subscription.unsubscribe();
     };
-  }, [isDemo, fetchSupabaseData, supabase]);
+  }, [isDemo, fetchSupabaseData, flushOfflineQueue, readOfflineQueue, supabase]);
+
+  useEffect(() => {
+    if (!isDemo && userId && pendingOfflineCount > 0 && navigator.onLine) {
+      const id = requestAnimationFrame(() => {
+        flushOfflineQueue();
+      });
+      return () => cancelAnimationFrame(id);
+    }
+  }, [isDemo, userId, pendingOfflineCount, flushOfflineQueue]);
 
   // Supabase Realtime multi-device sync (debounced)
   useEffect(() => {
@@ -402,43 +553,78 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       };
       setState(optimisticNext);
       saveCloudCache(userId, optimisticNext);
-      setSyncStatus("syncing");
 
-      const { data, error } = await supabase
-        .from("transactions")
-        .insert({
-          user_id: userId,
-          type: input.type,
-          amount: input.amount,
-          wallet_id: input.wallet_id,
-          to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
-          category_id: input.type === "transfer" ? null : input.category_id ?? null,
-          note: input.note,
-          date: input.date,
-        })
-        .select("*")
-        .single();
-      if (error) {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        enqueueOfflineMutation({
+          id: generateId("q"),
+          kind: "add",
+          tempId,
+          input,
+        });
+        return;
+      }
+
+      setSyncStatus("syncing");
+      try {
+        const { data, error } = await supabase
+          .from("transactions")
+          .insert({
+            user_id: userId,
+            type: input.type,
+            amount: input.amount,
+            wallet_id: input.wallet_id,
+            to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
+            category_id: input.type === "transfer" ? null : input.category_id ?? null,
+            note: input.note,
+            date: input.date,
+          })
+          .select("*")
+          .single();
+        if (error) {
+          if (isNetworkError(error)) {
+            enqueueOfflineMutation({
+              id: generateId("q"),
+              kind: "add",
+              tempId,
+              input,
+            });
+            return;
+          }
+          setState(prevState);
+          saveCloudCache(userId, prevState);
+          setSyncStatus("error");
+          throw new Error(error.message || "Database operation failed");
+        }
+        if (data) {
+          const savedTx: Transaction = { ...data, amount: Number(data.amount) };
+          setState((curr) => {
+            const updated: FinanceState = {
+              ...curr,
+              transactions: curr.transactions.map((t) => (t.id === tempId ? savedTx : t)),
+            };
+            saveCloudCache(userId, updated);
+            return updated;
+          });
+        }
+        setSyncStatus("synced");
+        setLastSyncedAt(new Date().toISOString());
+      } catch (err) {
+        if (isNetworkError(err)) {
+          enqueueOfflineMutation({
+            id: generateId("q"),
+            kind: "add",
+            tempId,
+            input,
+          });
+          return;
+        }
         setState(prevState);
         saveCloudCache(userId, prevState);
         setSyncStatus("error");
-        throw new Error(error.message || "Database operation failed");
+        throw err instanceof Error ? err : new Error("Database operation failed");
       }
-      if (data) {
-        const savedTx: Transaction = { ...data, amount: Number(data.amount) };
-        setState((curr) => {
-          const updated: FinanceState = {
-            ...curr,
-            transactions: curr.transactions.map((t) => (t.id === tempId ? savedTx : t)),
-          };
-          saveCloudCache(userId, updated);
-          return updated;
-        });
-      }
-      setSyncStatus("synced");
-      setLastSyncedAt(new Date().toISOString());
     },
-    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
+    [isDemo, state, saveDemoState, saveCloudCache, enqueueOfflineMutation, supabase, userId]
   );
 
   const updateTransaction = useCallback(
@@ -497,31 +683,66 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         setState(optimisticNext);
         saveCloudCache(userId, optimisticNext);
       }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        enqueueOfflineMutation({
+          id: generateId("q"),
+          kind: "update",
+          txId: id,
+          input,
+        });
+        return;
+      }
+
       setSyncStatus("syncing");
-      const { error } = await supabase
-        .from("transactions")
-        .update({
-          type: input.type,
-          amount: input.amount,
-          wallet_id: input.wallet_id,
-          to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
-          category_id: input.type === "transfer" ? null : input.category_id ?? null,
-          note: input.note,
-          date: input.date,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id)
-        .eq("user_id", userId);
-      if (error) {
+      try {
+        const { error } = await supabase
+          .from("transactions")
+          .update({
+            type: input.type,
+            amount: input.amount,
+            wallet_id: input.wallet_id,
+            to_wallet_id: input.type === "transfer" ? input.to_wallet_id ?? null : null,
+            category_id: input.type === "transfer" ? null : input.category_id ?? null,
+            note: input.note,
+            date: input.date,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id)
+          .eq("user_id", userId);
+        if (error) {
+          if (isNetworkError(error)) {
+            enqueueOfflineMutation({
+              id: generateId("q"),
+              kind: "update",
+              txId: id,
+              input,
+            });
+            return;
+          }
+          setState(prevState);
+          saveCloudCache(userId, prevState);
+          setSyncStatus("error");
+          throw new Error(error.message || "Database operation failed");
+        }
+        setSyncStatus("synced");
+        setLastSyncedAt(new Date().toISOString());
+      } catch (err) {
+        if (isNetworkError(err)) {
+          enqueueOfflineMutation({
+            id: generateId("q"),
+            kind: "update",
+            txId: id,
+            input,
+          });
+          return;
+        }
         setState(prevState);
         saveCloudCache(userId, prevState);
         setSyncStatus("error");
-        throw new Error(error.message || "Database operation failed");
+        throw err instanceof Error ? err : new Error("Database operation failed");
       }
-      setSyncStatus("synced");
-      setLastSyncedAt(new Date().toISOString());
     },
-    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
+    [isDemo, state, saveDemoState, saveCloudCache, enqueueOfflineMutation, supabase, userId]
   );
 
   const deleteTransaction = useCallback(
@@ -552,22 +773,54 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         setState(optimisticNext);
         saveCloudCache(userId, optimisticNext);
       }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        enqueueOfflineMutation({
+          id: generateId("q"),
+          kind: "delete",
+          txId: id,
+        });
+        return;
+      }
+
       setSyncStatus("syncing");
-      const { error } = await supabase
-        .from("transactions")
-        .delete()
-        .eq("id", id)
-        .eq("user_id", userId);
-      if (error) {
+      try {
+        const { error } = await supabase
+          .from("transactions")
+          .delete()
+          .eq("id", id)
+          .eq("user_id", userId);
+        if (error) {
+          if (isNetworkError(error)) {
+            enqueueOfflineMutation({
+              id: generateId("q"),
+              kind: "delete",
+              txId: id,
+            });
+            return;
+          }
+          setState(prevState);
+          saveCloudCache(userId, prevState);
+          setSyncStatus("error");
+          throw new Error(error.message || "Database operation failed");
+        }
+        setSyncStatus("synced");
+        setLastSyncedAt(new Date().toISOString());
+      } catch (err) {
+        if (isNetworkError(err)) {
+          enqueueOfflineMutation({
+            id: generateId("q"),
+            kind: "delete",
+            txId: id,
+          });
+          return;
+        }
         setState(prevState);
         saveCloudCache(userId, prevState);
         setSyncStatus("error");
-        throw new Error(error.message || "Database operation failed");
+        throw err instanceof Error ? err : new Error("Database operation failed");
       }
-      setSyncStatus("synced");
-      setLastSyncedAt(new Date().toISOString());
     },
-    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
+    [isDemo, state, saveDemoState, saveCloudCache, enqueueOfflineMutation, supabase, userId]
   );
 
   const addWallet = useCallback(
@@ -1468,6 +1721,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         loading,
         isDemo,
         syncStatus,
+        pendingOfflineCount,
         lastSyncedAt,
         currency,
         userId,

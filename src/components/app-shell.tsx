@@ -31,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     isDemo,
     syncStatus,
+    pendingOfflineCount,
     profile,
     quickAddOpen,
     setQuickAddOpen,
@@ -44,6 +45,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[11px] font-medium text-amber-300">
           <CloudOff className="h-3 w-3" />
           Demo Mode
+        </span>
+      );
+    }
+    if (syncStatus === "offline") {
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[11px] font-medium text-amber-300">
+          <CloudOff className="h-3 w-3" />
+          Offline{pendingOfflineCount > 0 ? ` (${pendingOfflineCount} queued)` : ""}
         </span>
       );
     }

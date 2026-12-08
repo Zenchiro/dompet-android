@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Trash2, X, Plus } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Copy, Plus, Trash2, X } from "lucide-react";
 import { useFinance } from "./finance-provider";
 import { getCurrencyMeta } from "@/lib/currency";
 import { useModalBackHandler } from "@/lib/use-modal-back";
@@ -34,6 +34,7 @@ function TransactionModalInner({
   const {
     wallets,
     categories,
+    transactions,
     currency,
     addTransaction,
     updateTransaction,
@@ -70,9 +71,35 @@ function TransactionModalInner({
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [newCatName, setNewCatName] = useState("");
 
-  const filteredCategories = categories.filter(
-    (c) => c.type === (type === "income" ? "income" : "expense")
+  const filteredCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) => c.type === (type === "income" ? "income" : "expense")
+      ),
+    [categories, type]
   );
+
+  const quickWallets = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of transactions.slice(0, 200)) {
+      counts.set(t.wallet_id, (counts.get(t.wallet_id) ?? 0) + 1);
+    }
+    return [...activeWallets]
+      .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))
+      .slice(0, 6);
+  }, [activeWallets, transactions]);
+
+  const quickCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of transactions.slice(0, 200)) {
+      if (t.category_id) {
+        counts.set(t.category_id, (counts.get(t.category_id) ?? 0) + 1);
+      }
+    }
+    return [...filteredCategories]
+      .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))
+      .slice(0, 8);
+  }, [filteredCategories, transactions]);
 
   const currencyMeta = getCurrencyMeta(currency);
 
@@ -146,6 +173,30 @@ function TransactionModalInner({
       setConfirmDelete(false);
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function handleDuplicate() {
+    if (!editing) return;
+    const numAmount = Number(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0 || !walletId) return;
+    setError(null);
+    setSaving(true);
+    try {
+      await addTransaction({
+        type,
+        amount: numAmount,
+        wallet_id: walletId,
+        to_wallet_id: type === "transfer" ? toWalletId : null,
+        category_id: type === "transfer" ? null : categoryId || null,
+        note: note.trim(),
+        date: new Date().toISOString().slice(0, 10),
+      });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to duplicate transaction");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -223,11 +274,33 @@ function TransactionModalInner({
           </div>
 
           {/* Wallet(s) */}
-          <div className={type === "transfer" ? "grid grid-cols-2 gap-3" : ""}>
+          <div className={type === "transfer" ? "grid grid-cols-2 gap-3" : "space-y-2"}>
             <div>
               <label className="text-xs font-medium text-slate-400">
                 {type === "transfer" ? "From Wallet" : "Wallet"}
               </label>
+              {type !== "transfer" && quickWallets.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
+                  {quickWallets.map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => setWalletId(w.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition cursor-pointer ${
+                        walletId === w.id
+                          ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-200"
+                          : "bg-[#090d16] border-slate-800 text-slate-300 hover:border-slate-700"
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: w.color }}
+                      />
+                      {w.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <select
                 value={walletId}
                 onChange={(e) => setWalletId(e.target.value)}
@@ -294,6 +367,28 @@ function TransactionModalInner({
                   </button>
                 </div>
               )}
+              {quickCategories.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
+                  {quickCategories.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setCategoryId(c.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border transition cursor-pointer ${
+                        categoryId === c.id
+                          ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-200"
+                          : "bg-[#090d16] border-slate-800 text-slate-300 hover:border-slate-700"
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: c.color }}
+                      />
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
@@ -339,21 +434,33 @@ function TransactionModalInner({
             </div>
           )}
 
-          <div className="flex items-center gap-2.5 pt-1">
+          <div className="flex items-center gap-2 pt-1">
             {editing && (
-              <button
-                type="button"
-                disabled={saving || deleting}
-                onClick={handleDelete}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-semibold border transition cursor-pointer disabled:opacity-50 ${
-                  confirmDelete
-                    ? "bg-rose-500 hover:bg-rose-400 border-rose-500 text-white"
-                    : "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300"
-                }`}
-              >
-                <Trash2 className="h-4 w-4" />
-                {deleting ? "Deleting..." : confirmDelete ? "Confirm Delete" : "Delete"}
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={saving || deleting}
+                  onClick={handleDelete}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                    confirmDelete
+                      ? "bg-rose-500 hover:bg-rose-400 border-rose-500 text-white"
+                      : "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300"
+                  }`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {deleting ? "..." : confirmDelete ? "Confirm" : "Delete"}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || deleting}
+                  onClick={handleDuplicate}
+                  title="Duplicate with today's date"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-semibold border border-slate-700 bg-[#090d16] hover:bg-slate-800 text-slate-200 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Copy className="h-4 w-4" />
+                  <span className="hidden sm:inline">Duplicate</span>
+                </button>
+              </>
             )}
             <button
               type="submit"

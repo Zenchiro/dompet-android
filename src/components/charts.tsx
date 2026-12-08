@@ -86,10 +86,12 @@ export function CategoryDonutChart({
   slices,
   total,
   currency,
+  onSelectCategory,
 }: {
   slices: CategorySlice[];
   total: number;
   currency: CurrencyCode;
+  onSelectCategory?: (categoryId: string) => void;
 }) {
   if (slices.length === 0 || total <= 0) {
     return (
@@ -135,10 +137,12 @@ export function CategoryDonutChart({
               strokeDasharray={`${s.dash} ${circumference - s.dash}`}
               strokeDashoffset={-s.offset}
               strokeLinecap="butt"
+              onClick={() => onSelectCategory?.(s.id)}
+              className={onSelectCategory ? "cursor-pointer hover:opacity-80 transition-opacity" : ""}
             />
           ))}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-2">
           <span className="text-[10px] uppercase tracking-wider text-slate-400">
             Spent
           </span>
@@ -148,9 +152,16 @@ export function CategoryDonutChart({
         </div>
       </div>
 
-      <div className="flex-1 w-full space-y-2 max-h-40 overflow-y-auto pr-1">
+      <div className="flex-1 w-full space-y-1.5 max-h-40 overflow-y-auto pr-1">
         {slices.map((s) => (
-          <div key={s.id} className="flex items-center justify-between text-xs gap-2">
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => onSelectCategory?.(s.id)}
+            className={`w-full flex items-center justify-between text-xs gap-2 rounded-lg px-1.5 py-1 text-left transition ${
+              onSelectCategory ? "hover:bg-slate-800/50 cursor-pointer" : "cursor-default"
+            }`}
+          >
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="h-2.5 w-2.5 rounded-full shrink-0"
@@ -160,11 +171,11 @@ export function CategoryDonutChart({
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-slate-400 font-mono">{s.percent}%</span>
-              <span className="text-white font-medium">
+              <span className="text-white font-medium tabular-nums">
                 {formatCurrency(s.amount, currency, true)}
               </span>
             </div>
-          </div>
+          </button>
         ))}
       </div>
     </div>

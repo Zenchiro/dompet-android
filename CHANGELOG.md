@@ -2,6 +2,13 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.10.0] - 2026-12-08
+### Added
+- 1-tap Wallet & Category chips and a **Duplicate** button in the Transaction modal.
+- Interactive Dashboard Donut chart (tap a slice or legend item to open Ledger filtered to that category & month).
+- Category filter and 1-tap **Search across All Time** prompt in Ledger.
+- Offline Mutation Queue (`localStorage`) with `Offline (X queued)` badge and automatic sync when back online.
+
 ## [1.9.0] - 2026-12-08
 ### Added
 - Dedicated `/categories` management page linked from Settings (create, rename, recolor, and delete with optional transaction reassignment or Uncategorized).

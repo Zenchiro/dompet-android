@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -36,6 +37,7 @@ const MONTH_NAMES = [
 ];
 
 export default function DashboardPage() {
+  const router = useRouter();
   const {
     wallets,
     categories,
@@ -433,6 +435,12 @@ export default function DashboardPage() {
                   slices={categoryBreakdown.slices}
                   total={categoryBreakdown.grandTotal}
                   currency={currency}
+                  onSelectCategory={(catId) => {
+                    const params = new URLSearchParams();
+                    if (currentMonth) params.set("month", currentMonth);
+                    params.set("category", catId);
+                    router.push(`/transactions?${params.toString()}`);
+                  }}
                 />
               </div>
             </div>
