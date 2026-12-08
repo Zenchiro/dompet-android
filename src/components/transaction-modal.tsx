@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Copy, Plus, Trash2, X } from "lucide-react";
 import { useFinance } from "./finance-provider";
 import { getCurrencyMeta } from "@/lib/currency";
-import { useModalBackHandler } from "@/lib/use-modal-back";
+import { AnimatedModal } from "./animated-modal";
 import type { Transaction, TransactionType } from "@/lib/types";
 
 interface TransactionModalProps {
@@ -14,13 +14,18 @@ interface TransactionModalProps {
 }
 
 export function TransactionModal({ open, onClose, editing }: TransactionModalProps) {
-  if (!open) return null;
   return (
-    <TransactionModalInner
-      key={editing?.id ?? "new"}
+    <AnimatedModal
+      open={open}
       onClose={onClose}
-      editing={editing}
-    />
+      panelClassName="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto"
+    >
+      <TransactionModalInner
+        key={editing?.id ?? "new"}
+        onClose={onClose}
+        editing={editing}
+      />
+    </AnimatedModal>
   );
 }
 
@@ -41,8 +46,6 @@ function TransactionModalInner({
     deleteTransaction,
     addCategory,
   } = useFinance();
-
-  useModalBackHandler(true, onClose);
 
   const activeWallets = wallets.filter((w) => !w.is_archived);
 
@@ -213,8 +216,7 @@ function TransactionModalInner({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 animate-backdrop">
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto animate-sheet">
+    <div>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-white">
             {editing ? "Edit Transaction" : "New Transaction"}
@@ -471,7 +473,6 @@ function TransactionModalInner({
             </button>
           </div>
         </form>
-      </div>
     </div>
   );
 }

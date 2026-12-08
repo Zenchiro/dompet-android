@@ -36,14 +36,34 @@ body {
   }
 }
 
+@keyframes dompet-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes dompet-sheet-up {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(24px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes dompet-sheet-down {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(24px);
   }
 }
 
@@ -55,6 +75,17 @@ body {
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes dompet-modal-pop-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
   }
 }
 
@@ -81,16 +112,28 @@ body {
 }
 
 .animate-backdrop {
-  animation: dompet-fade-in 150ms ease-out both;
+  animation: dompet-fade-in 160ms ease-out both;
+}
+
+.animate-backdrop-out {
+  animation: dompet-fade-out 180ms ease-in both;
 }
 
 .animate-sheet {
   animation: dompet-sheet-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.animate-sheet-out {
+  animation: dompet-sheet-down 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 @media (min-width: 640px) {
   .animate-sheet {
     animation: dompet-modal-pop 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-sheet-out {
+    animation: dompet-modal-pop-out 160ms ease-in both;
   }
 }
 
@@ -104,7 +147,9 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-backdrop,
+  .animate-backdrop-out,
   .animate-sheet,
+  .animate-sheet-out,
   .animate-panel,
   .animate-page {
     animation: none !important;

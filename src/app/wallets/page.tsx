@@ -17,7 +17,7 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { useFinance } from "@/components/finance-provider";
 import { formatCurrency } from "@/lib/currency";
-import { useModalBackHandler } from "@/lib/use-modal-back";
+import { AnimatedModal } from "@/components/animated-modal";
 import type { Wallet, WalletType } from "@/lib/types";
 
 const WALLET_TYPES: { id: WalletType; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -42,8 +42,6 @@ export default function WalletsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
-
-  useModalBackHandler(modalOpen, () => setModalOpen(false));
 
   const { netWorthBalance, totalAllBalance } = useMemo(() => {
     const active = wallets.filter((w) => !w.is_archived);
@@ -253,9 +251,11 @@ export default function WalletsPage() {
         </div>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 animate-backdrop">
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-6 shadow-2xl space-y-4 animate-sheet">
+      <AnimatedModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        panelClassName="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-6 shadow-2xl space-y-4"
+      >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-white">
                 {editing ? "Edit Wallet" : "New Wallet"}
@@ -359,9 +359,7 @@ export default function WalletsPage() {
                 {saving ? "Saving..." : editing ? "Save Changes" : "Create Wallet"}
               </button>
             </form>
-          </div>
-        </div>
-      )}
+      </AnimatedModal>
     </AppShell>
   );
 }

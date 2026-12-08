@@ -30,7 +30,7 @@ import {
   exportStateToJson,
   exportTransactionsToCsv,
 } from "@/lib/csv";
-import { useModalBackHandler } from "@/lib/use-modal-back";
+import { AnimatedModal } from "@/components/animated-modal";
 import type { CurrencyCode } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -60,8 +60,6 @@ export default function SettingsPage() {
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [resetting, setResetting] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
-
-  useModalBackHandler(resetModalOpen, () => setResetModalOpen(false));
   const [lastAutoBackup, setLastAutoBackup] = useState<{
     savedAt: string;
     json: string;
@@ -493,9 +491,12 @@ export default function SettingsPage() {
         </section>
       </div>
 
-      {resetModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 animate-backdrop">
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-rose-500/30 p-6 shadow-2xl space-y-4 animate-sheet">
+      <AnimatedModal
+        open={resetModalOpen}
+        onClose={() => setResetModalOpen(false)}
+        backdropClassName="bg-black/75"
+        panelClassName="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-rose-500/30 p-6 shadow-2xl space-y-4"
+      >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-rose-400">
                 <AlertTriangle className="h-5 w-5" />
@@ -550,9 +551,7 @@ export default function SettingsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AnimatedModal>
     </AppShell>
   );
 }
