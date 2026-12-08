@@ -17,6 +17,7 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { useFinance } from "@/components/finance-provider";
 import { formatCurrency } from "@/lib/currency";
+import { useModalBackHandler } from "@/lib/use-modal-back";
 import type { Wallet, WalletType } from "@/lib/types";
 
 const WALLET_TYPES: { id: WalletType; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -41,6 +42,8 @@ export default function WalletsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
+
+  useModalBackHandler(modalOpen, () => setModalOpen(false));
 
   const { netWorthBalance, totalAllBalance } = useMemo(() => {
     const active = wallets.filter((w) => !w.is_archived);

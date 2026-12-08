@@ -25,6 +25,7 @@ import {
   exportStateToJson,
   exportTransactionsToCsv,
 } from "@/lib/csv";
+import { useModalBackHandler } from "@/lib/use-modal-back";
 import type { CurrencyCode } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -53,6 +54,8 @@ export default function SettingsPage() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [resetting, setResetting] = useState(false);
+
+  useModalBackHandler(resetModalOpen, () => setResetModalOpen(false));
   const [lastAutoBackup, setLastAutoBackup] = useState<{
     savedAt: string;
     json: string;

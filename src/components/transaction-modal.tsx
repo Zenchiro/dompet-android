@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Trash2, X, Plus } from "lucide-react";
 import { useFinance } from "./finance-provider";
 import { getCurrencyMeta } from "@/lib/currency";
+import { useModalBackHandler } from "@/lib/use-modal-back";
 import type { Transaction, TransactionType } from "@/lib/types";
 
 interface TransactionModalProps {
@@ -39,6 +40,8 @@ function TransactionModalInner({
     deleteTransaction,
     addCategory,
   } = useFinance();
+
+  useModalBackHandler(true, onClose);
 
   const activeWallets = wallets.filter((w) => !w.is_archived);
 

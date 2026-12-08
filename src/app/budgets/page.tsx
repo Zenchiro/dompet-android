@@ -5,6 +5,7 @@ import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-rea
 import { AppShell } from "@/components/app-shell";
 import { useFinance } from "@/components/finance-provider";
 import { formatCurrency } from "@/lib/currency";
+import { useModalBackHandler } from "@/lib/use-modal-back";
 
 const MONTH_NAMES = [
   "Jan",
@@ -75,6 +76,8 @@ export default function BudgetsPage() {
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useModalBackHandler(modalOpen, () => setModalOpen(false));
 
   const expenseCategories = useMemo(
     () => categories.filter((c) => c.type === "expense"),
