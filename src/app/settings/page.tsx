@@ -4,11 +4,13 @@ import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ChevronDown,
   ChevronRight,
   Cloud,
   Download,
   FileJson,
   FileSpreadsheet,
+  History,
   LogOut,
   RotateCcw,
   Tag,
@@ -21,6 +23,7 @@ import {
   LAST_RESET_BACKUP_KEY,
   useFinance,
 } from "@/components/finance-provider";
+import { APP_VERSION, CHANGELOG } from "@/lib/changelog";
 import { CURRENCIES, formatCurrency } from "@/lib/currency";
 import {
   downloadTextFile,
@@ -56,6 +59,7 @@ export default function SettingsPage() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [resetting, setResetting] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
 
   useModalBackHandler(resetModalOpen, () => setResetModalOpen(false));
   const [lastAutoBackup, setLastAutoBackup] = useState<{
@@ -433,6 +437,59 @@ export default function SettingsPage() {
               </>
             )}
           </div>
+        </section>
+
+        {/* Version & Changelog */}
+        <section className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 space-y-4">
+          <button
+            type="button"
+            onClick={() => setChangelogOpen((v) => !v)}
+            className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center text-slate-300">
+                <History className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">About Dompet</h2>
+                  <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 font-mono">
+                    v{APP_VERSION}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400">
+                  View release notes &amp; changelog
+                </p>
+              </div>
+            </div>
+            <ChevronDown
+              className={`h-4 w-4 text-slate-400 transition-transform ${
+                changelogOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {changelogOpen && (
+            <div className="pt-3 border-t border-slate-800/80 space-y-4 max-h-96 overflow-y-auto pr-1">
+              {CHANGELOG.map((entry) => (
+                <div key={entry.version} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-white">
+                      v{entry.version} — {entry.title}
+                    </span>
+                    <span className="text-[11px] text-slate-500 font-mono">
+                      {entry.date}
+                    </span>
+                  </div>
+                  <ul className="list-disc list-inside space-y-1 text-xs text-slate-400">
+                    {entry.changes.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 

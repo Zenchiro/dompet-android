@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to **Dompet** are documented in this file.
+
+## [1.9.0] - 2026-12-08
+### Added
+- Dedicated `/categories` management page linked from Settings (create, rename, recolor, and delete with optional transaction reassignment or Uncategorized).
+- App version numbering and in-app Changelog viewer in Settings.
+
+## [1.8.0] - 2026-12-08
+### Improved
+- Mobile hardware/gesture Back button now closes open modals (Transaction, Wallet, Budget, Reset) instead of navigating away from the current tab.
+
+## [1.7.0] - 2026-12-07
+### Added
+- Paginated Supabase transaction fetching beyond the 1,000-row API limit.
+- **Reset All Data** with automatic JSON file download and `localStorage` recovery snapshot.
+- **Import JSON Backup** and **Restore Last Auto-Backup** in Settings.
+
+## [1.6.0] - 2026-12-07
+### Improved
+- Optimistic UI updates, instant `localStorage` cache hydration, and debounced Realtime sync.
+- Fixed Ledger frame-1 render hiccup, added 100-item **Load more** pagination, and deferred background cache serialization.
+
+## [1.5.0] - 2026-12-07
+### Improved
+- Floating lower-right `+` button on Dashboard and Ledger, plus collapsible top-right Search/Filter icon on Ledger.
+- Tap-to-edit Ledger rows with 2-tap Delete inside the Transaction modal.
+- Collapsible Calendar month/year switchers on Dashboard and Budgets; removed modal `autoFocus` on mobile.
+
+## [1.4.0] - 2026-12-07
+### Improved
+- Monthly Ledger view with `<` / `>` month/year switcher, `All` toggle, and daily grouped headers.
+- Refined Dashboard Net Worth hero card, `tabular-nums` alignment, and mobile safe-area bottom nav.
+
+## [1.3.0] - 2026-12-07
+### Added
+- Eye (`Include in Net Worth`) toggle on wallet cards and wallet modal.
+
+## [1.2.0] - 2026-12-07
+### Improved
+- Batch CSV importer that auto-creates missing wallets and categories.
+
+## [1.0.0] - 2026-12-07
+### Added
+- Initial Vercel release: Next.js PWA, Supabase auth & real-time multi-device sync, Dashboard analytics, Wallets, Ledger, Budgets, configurable currency, and CSV/JSON export.

@@ -1,0 +1,92 @@
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  title: string;
+  changes: string[];
+}
+
+export const APP_VERSION = "1.9.0";
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.9.0",
+    date: "2026-12-08",
+    title: "Categories Management & Changelog",
+    changes: [
+      "Added dedicated /categories page linked from Settings to create, rename, recolor, and delete categories",
+      "Added delete options to reassign transactions to another category or leave them Uncategorized",
+      "Added app version numbering and in-app Changelog in Settings",
+    ],
+  },
+  {
+    version: "1.8.0",
+    date: "2026-12-08",
+    title: "Mobile Back Button Modal Support",
+    changes: [
+      "Pressing the phone Back button while a modal is open now closes the modal instead of leaving the current tab",
+    ],
+  },
+  {
+    version: "1.7.0",
+    date: "2026-12-07",
+    title: "Full History Sync, Reset & JSON Restore",
+    changes: [
+      "Paginated Supabase transaction queries beyond the 1,000-row API limit",
+      "Added Reset All Data with automatic JSON download and localStorage recovery backup",
+      "Added Import JSON Backup and 1-click Restore Last Auto-Backup",
+    ],
+  },
+  {
+    version: "1.6.0",
+    date: "2026-12-07",
+    title: "Performance & Instant UI",
+    changes: [
+      "Added optimistic UI updates and localStorage cache for 0ms startup",
+      "Fixed Ledger frame-1 full-list render hiccup and added 100-item Load More pagination",
+      "Deferred cache writes to idle frames and debounced Realtime sync",
+    ],
+  },
+  {
+    version: "1.5.0",
+    date: "2026-12-07",
+    title: "Mobile Ergonomics & Calendar Switchers",
+    changes: [
+      "Added floating '+' button on Dashboard & Ledger and collapsible Ledger filter icon",
+      "Made Ledger rows tap-to-edit with 2-tap Delete inside the modal",
+      "Added Calendar month/year switchers to Dashboard and Budgets, and removed modal autofocus on mobile",
+    ],
+  },
+  {
+    version: "1.4.0",
+    date: "2026-12-07",
+    title: "Monthly Ledger & UI Polish",
+    changes: [
+      "Defaulted Ledger to the current month with < / > month/year controls and daily grouping",
+      "Refined Dashboard Net Worth hero card, tabular numerals, and mobile safe-area bottom nav",
+    ],
+  },
+  {
+    version: "1.3.0",
+    date: "2026-12-07",
+    title: "Net Worth Visibility Toggle",
+    changes: [
+      "Added Eye toggle on every wallet card and modal to include or exclude balances from Total Net Worth",
+    ],
+  },
+  {
+    version: "1.2.0",
+    date: "2026-12-07",
+    title: "Batch CSV Importer",
+    changes: [
+      "Upgraded CSV importer to auto-create missing wallets/categories and batch-insert in chunks of 200",
+    ],
+  },
+  {
+    version: "1.0.0",
+    date: "2026-12-07",
+    title: "Initial Release on Vercel",
+    changes: [
+      "Launched Dompet PWA with Supabase cloud sync, Wallets, Ledger, Budgets, Dashboard charts, configurable currency, and CSV/JSON export",
+    ],
+  },
+];
