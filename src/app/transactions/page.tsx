@@ -390,28 +390,31 @@ export default function TransactionsPage() {
         </div>
 
         {/* Summary Bar */}
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl bg-[#0f1624] border border-slate-800/80 p-3.5">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="rounded-xl bg-[#0f1624] border border-slate-800/80 p-3 sm:p-3.5 min-w-0">
             <p className="text-[11px] text-slate-400">Income</p>
-            <p className="text-sm sm:text-base font-bold text-emerald-400 font-mono mt-0.5">
-              +{formatCurrency(totals.income, currency)}
+            <p className="text-xs sm:text-base font-bold text-emerald-400 font-mono tabular-nums whitespace-nowrap truncate mt-0.5">
+              {formatCurrency(totals.income, currency)}
             </p>
           </div>
-          <div className="rounded-xl bg-[#0f1624] border border-slate-800/80 p-3.5">
+          <div className="rounded-xl bg-[#0f1624] border border-slate-800/80 p-3 sm:p-3.5 min-w-0">
             <p className="text-[11px] text-slate-400">Expense</p>
-            <p className="text-sm sm:text-base font-bold text-rose-400 font-mono mt-0.5">
-              -{formatCurrency(totals.expense, currency)}
+            <p className="text-xs sm:text-base font-bold text-rose-400 font-mono tabular-nums whitespace-nowrap truncate mt-0.5">
+              {formatCurrency(totals.expense, currency)}
             </p>
           </div>
-          <div className="rounded-xl bg-[#0f1624] border border-slate-800/80 p-3.5">
+          <div className="rounded-xl bg-[#0f1624] border border-slate-800/80 p-3 sm:p-3.5 min-w-0">
             <p className="text-[11px] text-slate-400">Net</p>
             <p
-              className={`text-sm sm:text-base font-bold font-mono mt-0.5 ${
-                totals.net >= 0 ? "text-white" : "text-rose-400"
+              className={`text-xs sm:text-base font-bold font-mono tabular-nums whitespace-nowrap truncate mt-0.5 ${
+                totals.net > 0
+                  ? "text-emerald-400"
+                  : totals.net < 0
+                  ? "text-rose-400"
+                  : "text-white"
               }`}
             >
-              {totals.net >= 0 ? "+" : ""}
-              {formatCurrency(totals.net, currency)}
+              {formatCurrency(Math.abs(totals.net), currency)}
             </p>
           </div>
         </div>
@@ -428,7 +431,7 @@ export default function TransactionsPage() {
                   {formatDayHeader(group.date)}
                 </span>
                 <span
-                  className={`text-xs font-semibold font-mono ${
+                  className={`text-xs font-semibold font-mono tabular-nums ${
                     group.net > 0
                       ? "text-emerald-400"
                       : group.net < 0
@@ -436,8 +439,7 @@ export default function TransactionsPage() {
                       : "text-slate-400"
                   }`}
                 >
-                  {group.net > 0 ? "+" : ""}
-                  {formatCurrency(group.net, currency)}
+                  {formatCurrency(Math.abs(group.net), currency)}
                 </span>
               </div>
 
@@ -501,11 +503,6 @@ export default function TransactionsPage() {
                             : "text-sky-400"
                         }`}
                       >
-                        {tx.type === "income"
-                          ? "+"
-                          : tx.type === "expense"
-                          ? "-"
-                          : ""}
                         {formatCurrency(tx.amount, currency)}
                       </span>
                     </button>

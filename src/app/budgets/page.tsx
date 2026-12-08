@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useFinance } from "@/components/finance-provider";
 import { formatCurrency } from "@/lib/currency";
@@ -72,9 +72,12 @@ export default function BudgetsPage() {
     : "this month";
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState("");
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const expenseCategories = useMemo(
@@ -116,10 +119,40 @@ export default function BudgetsPage() {
   const totalPct = totalBudgeted > 0 ? Math.round((totalSpent / totalBudgeted) * 100) : 0;
 
   function openNew() {
+    setEditingBudgetId(null);
     setCategoryId(expenseCategories[0]?.id ?? "");
     setAmount("");
+    setConfirmDelete(false);
     setError(null);
     setModalOpen(true);
+  }
+
+  function openEdit(b: { id: string; category_id: string; amount: number }) {
+    setEditingBudgetId(b.id);
+    setCategoryId(b.category_id);
+    setAmount(String(b.amount));
+    setConfirmDelete(false);
+    setError(null);
+    setModalOpen(true);
+  }
+
+  async function handleDelete() {
+    if (!editingBudgetId) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setError(null);
+    setDeleting(true);
+    try {
+      await deleteBudget(editingBudgetId);
+      setModalOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete budget");
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -139,7 +172,7 @@ export default function BudgetsPage() {
   }
 
   return (
-    <AppShell>
+    <AppShell onFabClick={openNew} fabLabel="Set budget">
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -148,32 +181,22 @@ export default function BudgetsPage() {
               Spending limits for {selectedMonthLabel}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCalendarOpen((v) => !v)}
-              aria-label="Select month"
-              title="Switch Month"
-              className={`relative rounded-xl p-2.5 border transition cursor-pointer ${
-                calendarOpen || isCustomMonth
-                  ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
-                  : "bg-[#0f1624] border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800"
-              }`}
-            >
-              <Calendar className="h-5 w-5" />
-              {isCustomMonth && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={openNew}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-4 py-2 text-sm transition cursor-pointer"
-            >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
-              Set Budget
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setCalendarOpen((v) => !v)}
+            aria-label="Select month"
+            title="Switch Month"
+            className={`relative rounded-xl p-2.5 border transition cursor-pointer ${
+              calendarOpen || isCustomMonth
+                ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
+                : "bg-[#0f1624] border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800"
+            }`}
+          >
+            <Calendar className="h-5 w-5" />
+            {isCustomMonth && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400" />
+            )}
+          </button>
         </div>
 
         {/* Collapsible Month / Year Picker */}
@@ -248,18 +271,18 @@ export default function BudgetsPage() {
 
         {/* Overall Summary */}
         <div className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <p className="text-xs text-slate-400">Total Monthly Budget</p>
-              <p className="text-xl font-bold text-white font-mono mt-0.5">
-                {formatCurrency(totalSpent, currency)}{" "}
-                <span className="text-sm font-normal text-slate-400">
-                  / {formatCurrency(totalBudgeted, currency)}
-                </span>
+              <p className="text-2xl font-bold text-white font-mono tabular-nums mt-1">
+                {formatCurrency(totalSpent, currency)}
+              </p>
+              <p className="text-xs text-slate-400 font-mono tabular-nums mt-0.5">
+                of {formatCurrency(totalBudgeted, currency)}
               </p>
             </div>
             <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+              className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 ${
                 totalPct > 100
                   ? "bg-rose-500/15 text-rose-300"
                   : totalPct >= 80
@@ -290,40 +313,33 @@ export default function BudgetsPage() {
             const over = b.pct > 100;
             const warn = b.pct >= 80 && !over;
             return (
-              <div
+              <button
                 key={b.id}
-                className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 space-y-3"
+                type="button"
+                onClick={() => openEdit(b)}
+                className="w-full text-left rounded-2xl bg-[#0f1624] border border-slate-800/80 hover:border-slate-700/80 active:scale-[0.99] p-5 space-y-3 transition cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className="h-3 w-3 rounded-full"
+                      className="h-3 w-3 rounded-full shrink-0"
                       style={{ backgroundColor: b.category?.color ?? "#64748b" }}
                     />
-                    <span className="text-sm font-semibold text-white">
+                    <span className="text-sm font-semibold text-white truncate">
                       {b.category?.name ?? "Category"}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                        over
-                          ? "bg-rose-500/15 text-rose-300"
-                          : warn
-                          ? "bg-amber-500/15 text-amber-300"
-                          : "bg-emerald-500/15 text-emerald-300"
-                      }`}
-                    >
-                      {over ? "Over Budget" : warn ? "Near Limit" : "On Track"} ({b.pct}%)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => deleteBudget(b.id)}
-                      className="rounded-lg p-1 text-slate-400 hover:text-rose-400 hover:bg-slate-800"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  <span
+                    className={`text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ${
+                      over
+                        ? "bg-rose-500/15 text-rose-300"
+                        : warn
+                        ? "bg-amber-500/15 text-amber-300"
+                        : "bg-emerald-500/15 text-emerald-300"
+                    }`}
+                  >
+                    {over ? "Over Budget" : warn ? "Near Limit" : "On Track"} ({b.pct}%)
+                  </span>
                 </div>
 
                 <div className="h-2 w-full rounded-full bg-[#090d16] overflow-hidden">
@@ -335,17 +351,17 @@ export default function BudgetsPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
+                <div className="flex items-center justify-between text-xs text-slate-400 font-mono tabular-nums">
                   <span>Spent: {formatCurrency(b.spent, currency)}</span>
                   <span>Limit: {formatCurrency(b.amount, currency)}</span>
                 </div>
-              </div>
+              </button>
             );
           })}
 
           {monthBudgets.length === 0 && (
             <div className="md:col-span-2 rounded-2xl bg-[#0f1624] border border-slate-800/80 py-12 text-center text-sm text-slate-500">
-              No budgets set for {month}. Click &ldquo;Set Budget&rdquo; to add one.
+              No budgets set for {month}. Tap the + button to add one.
             </div>
           )}
         </div>
@@ -357,7 +373,9 @@ export default function BudgetsPage() {
         panelClassName="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-6 shadow-2xl space-y-4"
       >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-white">Set Category Budget</h2>
+              <h2 className="text-lg font-semibold text-white">
+                {editingBudgetId ? "Edit Category Budget" : "Set Category Budget"}
+              </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -405,13 +423,30 @@ export default function BudgetsPage() {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 text-sm transition cursor-pointer"
-              >
-                {saving ? "Saving..." : "Save Budget"}
-              </button>
+              <div className="flex items-center gap-2.5 pt-1">
+                {editingBudgetId && (
+                  <button
+                    type="button"
+                    disabled={saving || deleting}
+                    onClick={handleDelete}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                      confirmDelete
+                        ? "bg-rose-500 hover:bg-rose-400 border-rose-500 text-white"
+                        : "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300"
+                    }`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    {deleting ? "Deleting..." : confirmDelete ? "Confirm" : "Delete"}
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={saving || deleting}
+                  className="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 text-sm transition cursor-pointer"
+                >
+                  {saving ? "Saving..." : "Save Budget"}
+                </button>
+              </div>
             </form>
       </AnimatedModal>
     </AppShell>

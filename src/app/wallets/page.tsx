@@ -9,7 +9,6 @@ import {
   EyeOff,
   Landmark,
   Pencil,
-  Plus,
   Smartphone,
   Trash2,
   X,
@@ -116,31 +115,21 @@ export default function WalletsPage() {
   }
 
   return (
-    <AppShell>
+    <AppShell onFabClick={openNew} fabLabel="Add wallet">
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">Wallets</h1>
-            <p className="text-sm text-slate-400">
-              Net Worth:{" "}
-              <span className="text-white font-semibold font-mono">
-                {formatCurrency(netWorthBalance, currency)}
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Wallets</h1>
+          <p className="text-sm text-slate-400">
+            Net Worth:{" "}
+            <span className="text-white font-semibold font-mono tabular-nums">
+              {formatCurrency(netWorthBalance, currency)}
+            </span>
+            {netWorthBalance !== totalAllBalance && (
+              <span className="ml-2 text-xs text-slate-500">
+                (All wallets: {formatCurrency(totalAllBalance, currency)})
               </span>
-              {netWorthBalance !== totalAllBalance && (
-                <span className="ml-2 text-xs text-slate-500">
-                  (All wallets: {formatCurrency(totalAllBalance, currency)})
-                </span>
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-4 py-2 text-sm transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            Add Wallet
-          </button>
+            )}
+          </p>
         </div>
 
         {pageError && (

@@ -26,7 +26,15 @@ const NAV_ITEMS = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  onFabClick,
+  fabLabel = "Add transaction",
+}: {
+  children: React.ReactNode;
+  onFabClick?: () => void;
+  fabLabel?: string;
+}) {
   const pathname = usePathname();
   const {
     isDemo,
@@ -199,13 +207,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Floating Action Button on Dashboard & Ledger */}
-      {(pathname === "/" || pathname === "/transactions") && (
+      {/* Floating Action Button on main finance tabs */}
+      {(pathname === "/" ||
+        pathname === "/transactions" ||
+        pathname === "/wallets" ||
+        pathname === "/budgets") && (
         <button
           type="button"
-          onClick={() => setQuickAddOpen(true)}
-          aria-label="Add transaction"
-          className="fixed right-5 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8 z-40 h-14 w-14 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 shadow-xl shadow-emerald-500/25 flex items-center justify-center transition cursor-pointer"
+          onClick={() => (onFabClick ? onFabClick() : setQuickAddOpen(true))}
+          aria-label={fabLabel}
+          className="fixed right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8 z-40 h-14 w-14 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 shadow-xl shadow-emerald-500/25 flex items-center justify-center transition cursor-pointer"
         >
           <Plus className="h-6 w-6 stroke-[2.5]" />
         </button>
