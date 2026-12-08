@@ -79,7 +79,8 @@ interface FinanceContextValue extends FinanceState {
   updateWallet: (id: string, patch: Partial<WalletInput> & { is_archived?: boolean }) => Promise<void>;
   deleteWallet: (id: string) => Promise<void>;
   addCategory: (name: string, type: CategoryType, color: string) => Promise<void>;
-  deleteCategory: (id: string) => Promise<void>;
+  updateCategory: (id: string, patch: { name?: string; color?: string }) => Promise<void>;
+  deleteCategory: (id: string, reassignToCategoryId?: string | null) => Promise<void>;
   upsertBudget: (categoryId: string, month: string, amount: number) => Promise<void>;
   deleteBudget: (id: string) => Promise<void>;
   updateCurrency: (currency: CurrencyCode) => Promise<void>;
@@ -709,33 +710,110 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
   );
 
-  const deleteCategory = useCallback(
-    async (id: string) => {
+  const updateCategory = useCallback(
+    async (id: string, patch: { name?: string; color?: string }) => {
       if (isDemo) {
         saveDemoState({
           ...state,
-          categories: state.categories.filter((c) => c.id !== id),
-          budgets: state.budgets.filter((b) => b.category_id !== id),
+          categories: state.categories.map((c) =>
+            c.id === id ? { ...c, ...patch } : c
+          ),
         });
         return;
       }
 
       if (!supabase || !userId) {
-        throw new Error("You must be signed in to add a transaction.");
+        throw new Error("You must be signed in to update a category.");
       }
+      const prevState = state;
+      const optimisticNext: FinanceState = {
+        ...state,
+        categories: state.categories.map((c) =>
+          c.id === id ? { ...c, ...patch } : c
+        ),
+      };
+      setState(optimisticNext);
+      saveCloudCache(userId, optimisticNext);
       setSyncStatus("syncing");
+
+      const { error } = await supabase
+        .from("categories")
+        .update(patch)
+        .eq("id", id)
+        .eq("user_id", userId);
+      if (error) {
+        setState(prevState);
+        saveCloudCache(userId, prevState);
+        setSyncStatus("error");
+        throw new Error(error.message || "Database operation failed");
+      }
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
+    },
+    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
+  );
+
+  const deleteCategory = useCallback(
+    async (id: string, reassignToCategoryId?: string | null) => {
+      const targetCatId = reassignToCategoryId || null;
+
+      if (isDemo) {
+        saveDemoState({
+          ...state,
+          categories: state.categories.filter((c) => c.id !== id),
+          budgets: state.budgets.filter((b) => b.category_id !== id),
+          transactions: state.transactions.map((t) =>
+            t.category_id === id ? { ...t, category_id: targetCatId } : t
+          ),
+        });
+        return;
+      }
+
+      if (!supabase || !userId) {
+        throw new Error("You must be signed in to delete a category.");
+      }
+      const prevState = state;
+      const optimisticNext: FinanceState = {
+        ...state,
+        categories: state.categories.filter((c) => c.id !== id),
+        budgets: state.budgets.filter((b) => b.category_id !== id),
+        transactions: state.transactions.map((t) =>
+          t.category_id === id ? { ...t, category_id: targetCatId } : t
+        ),
+      };
+      setState(optimisticNext);
+      saveCloudCache(userId, optimisticNext);
+      setSyncStatus("syncing");
+
+      if (targetCatId) {
+        const { error: reassignErr } = await supabase
+          .from("transactions")
+          .update({ category_id: targetCatId })
+          .eq("category_id", id)
+          .eq("user_id", userId);
+        if (reassignErr) {
+          setState(prevState);
+          saveCloudCache(userId, prevState);
+          setSyncStatus("error");
+          throw new Error(reassignErr.message || "Failed to reassign transactions");
+        }
+      }
+
       const { error } = await supabase
         .from("categories")
         .delete()
         .eq("id", id)
         .eq("user_id", userId);
       if (error) {
+        setState(prevState);
+        saveCloudCache(userId, prevState);
         setSyncStatus("error");
         throw new Error(error.message || "Database operation failed");
       }
-      await fetchSupabaseData();
+      setSyncStatus("synced");
+      setLastSyncedAt(new Date().toISOString());
     },
-    [isDemo, state, saveDemoState, supabase, userId, fetchSupabaseData]
+    [isDemo, state, saveDemoState, saveCloudCache, supabase, userId]
   );
 
   const upsertBudget = useCallback(
@@ -1403,6 +1481,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         updateWallet,
         deleteWallet,
         addCategory,
+        updateCategory,
         deleteCategory,
         upsertBudget,
         deleteBudget,
