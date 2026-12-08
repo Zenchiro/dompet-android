@@ -36,7 +36,7 @@ export function TransactionModal({ open, onClose, editing }: TransactionModalPro
     <AnimatedModal
       open={open}
       onClose={onClose}
-      panelClassName="w-full sm:max-w-md h-[88vh] sm:h-[680px] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-4 sm:p-5 shadow-2xl overflow-hidden"
+      panelClassName="w-full sm:max-w-md h-[100dvh] sm:h-[680px] flex flex-col rounded-none sm:rounded-2xl bg-[#0f1624] border-0 sm:border sm:border-slate-800 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl overflow-hidden"
     >
       <TransactionModalInner
         key={editing?.id ?? "new"}

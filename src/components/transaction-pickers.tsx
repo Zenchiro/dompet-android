@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Delete, Plus, X } from "lucide-react";
-import { formatCurrency, getCurrencyMeta } from "@/lib/currency";
+import { getCurrencyMeta } from "@/lib/currency";
 import type { CategoryType, CurrencyCode } from "@/lib/types";
 
 const MONTHS_SHORT = [
@@ -327,16 +327,10 @@ export function AmountKeypadSheet({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [pressKey, onDone]);
 
-  const numericPreview = Number(value);
-  const formattedPreview =
-    value && Number.isFinite(numericPreview)
-      ? formatCurrency(numericPreview, currency)
-      : `${meta.symbol} 0`;
-
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "BACK"];
 
   return (
-    <div className="space-y-3 animate-panel">
+    <div className="space-y-2.5 animate-panel">
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold text-white">
           Amount ({meta.code})
@@ -348,15 +342,6 @@ export function AmountKeypadSheet({
         >
           <X className="h-4 w-4" />
         </button>
-      </div>
-
-      <div className="rounded-2xl bg-[#090d16] border border-slate-800 px-4 py-3 text-right">
-        <p className="text-xs text-slate-500 font-mono truncate">
-          {value || "0"}
-        </p>
-        <p className="text-2xl font-bold text-white font-mono tabular-nums truncate">
-          {formattedPreview}
-        </p>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
