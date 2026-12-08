@@ -5,9 +5,17 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.16.0";
+export const APP_VERSION = "1.16.1";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.16.1",
+    date: "2026-12-08",
+    title: "Fixed-Height Docked Transaction Pickers",
+    changes: [
+      "Pinned the Transaction modal form in a fixed-height top section with pickers docked below so switching fields never jumps the UI",
+    ],
+  },
   {
     version: "1.16.0",
     date: "2026-12-08",

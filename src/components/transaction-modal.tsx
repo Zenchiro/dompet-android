@@ -36,7 +36,7 @@ export function TransactionModal({ open, onClose, editing }: TransactionModalPro
     <AnimatedModal
       open={open}
       onClose={onClose}
-      panelClassName="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto"
+      panelClassName="w-full sm:max-w-md h-[88vh] sm:h-[680px] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 p-4 sm:p-5 shadow-2xl overflow-hidden"
     >
       <TransactionModalInner
         key={editing?.id ?? "new"}
@@ -250,186 +250,113 @@ function TransactionModalInner({
       : `${currencyMeta.symbol} 0`;
 
   return (
-    <div>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-white">
-          {editing ? "Edit Transaction" : "New Transaction"}
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-
-      {/* Type Switcher */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#090d16] p-1 border border-slate-800 mb-4">
-        {(
-          [
-            {
-              id: "expense",
-              label: "Expense",
-              active: "bg-rose-500/20 text-rose-300 border border-rose-500/30",
-            },
-            {
-              id: "income",
-              label: "Income",
-              active: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30",
-            },
-            {
-              id: "transfer",
-              label: "Transfer",
-              active: "bg-sky-500/20 text-sky-300 border border-sky-500/30",
-            },
-          ] as const
-        ).map((t) => (
+    <div className="flex flex-col h-full min-h-0">
+      {/* Top Pinned Form Section */}
+      <div className="shrink-0">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-base font-semibold text-white">
+            {editing ? "Edit Transaction" : "New Transaction"}
+          </h2>
           <button
-            key={t.id}
             type="button"
-            onClick={() => handleTypeChange(t.id)}
-            className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
-              type === t.id ? t.active : "text-slate-400 hover:text-slate-200"
-            }`}
+            onClick={onClose}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
           >
-            {t.label}
+            <X className="h-5 w-5" />
           </button>
-        ))}
-      </div>
+        </div>
 
-      {/* Active Built-In Picker Sheet OR Main Form */}
-      {activePicker === "date" ? (
-        <DatePickerSheet
-          value={date}
-          onSelect={(d) => {
-            setDate(d);
-            setActivePicker(null);
-          }}
-          onClose={() => setActivePicker(null)}
-        />
-      ) : activePicker === "wallet" ? (
-        <OptionPickerSheet
-          title={type === "transfer" ? "From Account" : "Select Account"}
-          selectedId={walletId}
-          options={activeWallets.map((w) => ({
-            id: w.id,
-            label: w.name,
-            color: w.color,
-            sublabel: formatCurrency(w.balance, currency),
-          }))}
-          onSelect={handleSelectWallet}
-          onClose={() => {
-            setAutoAdvance(false);
-            setActivePicker(null);
-          }}
-        />
-      ) : activePicker === "toWallet" ? (
-        <OptionPickerSheet
-          title="To Account"
-          selectedId={toWalletId}
-          options={activeWallets
-            .filter((w) => w.id !== walletId)
-            .map((w) => ({
-              id: w.id,
-              label: w.name,
-              color: w.color,
-              sublabel: formatCurrency(w.balance, currency),
-            }))}
-          onSelect={handleSelectToWallet}
-          onClose={() => {
-            setAutoAdvance(false);
-            setActivePicker(null);
-          }}
-        />
-      ) : activePicker === "category" ? (
-        <OptionPickerSheet
-          title="Select Category"
-          selectedId={categoryId}
-          options={[
-            ...filteredCategories.map((c) => ({
-              id: c.id,
-              label: c.name,
-              color: c.color,
-            })),
-            { id: "", label: "Uncategorized", color: "#64748b" },
-          ]}
-          onSelect={handleSelectCategory}
-          onClose={() => {
-            setAutoAdvance(false);
-            setActivePicker(null);
-          }}
-          allowCreateCategory={type === "income" ? "income" : "expense"}
-          onCreateCategory={async (newName) => {
-            const catType = type === "income" ? "income" : "expense";
-            await addCategory(
-              newName,
-              catType,
-              catType === "income" ? "#10b981" : "#f97316"
-            );
-          }}
-        />
-      ) : activePicker === "amount" ? (
-        <AmountKeypadSheet
-          value={amount}
-          currency={currency}
-          onChange={setAmount}
-          onDone={handleAmountDone}
-          onClose={() => {
-            setAutoAdvance(false);
-            setActivePicker(null);
-          }}
-        />
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-3">
+        {/* Type Switcher */}
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#090d16] p-1 border border-slate-800 mb-3">
+          {(
+            [
+              {
+                id: "expense",
+                label: "Expense",
+                active: "bg-rose-500/20 text-rose-300 border border-rose-500/30",
+              },
+              {
+                id: "income",
+                label: "Income",
+                active: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30",
+              },
+              {
+                id: "transfer",
+                label: "Transfer",
+                active: "bg-sky-500/20 text-sky-300 border border-sky-500/30",
+              },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => handleTypeChange(t.id)}
+              className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
+                type === t.id ? t.active : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-2">
           {/* 1. Date */}
           <button
             type="button"
             onClick={() => {
               setAutoAdvance(false);
-              setActivePicker("date");
+              setActivePicker((p) => (p === "date" ? null : "date"));
             }}
-            className="w-full flex items-center justify-between rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+            className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+              activePicker === "date"
+                ? "bg-emerald-500/10 border-emerald-500/50"
+                : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+            }`}
           >
-            <div>
-              <span className="text-[11px] font-medium text-slate-500 block">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
                 Date
               </span>
-              <span className="text-sm font-medium text-white">
+              <span className="text-xs font-medium text-white truncate">
                 {formatDisplayDate(date)}
               </span>
             </div>
-            <Calendar className="h-4 w-4 text-slate-400" />
+            <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           </button>
 
           {/* 2. Account (& To Account for Transfer) */}
-          <div className={type === "transfer" ? "grid grid-cols-2 gap-2.5" : ""}>
+          <div className={type === "transfer" ? "grid grid-cols-2 gap-2" : ""}>
             <button
               type="button"
               onClick={() => {
                 setAutoAdvance(false);
-                setActivePicker("wallet");
+                setActivePicker((p) => (p === "wallet" ? null : "wallet"));
               }}
-              className="w-full flex items-center justify-between gap-2 rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+                activePicker === "wallet"
+                  ? "bg-emerald-500/10 border-emerald-500/50"
+                  : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+              }`}
             >
-              <div className="min-w-0">
-                <span className="text-[11px] font-medium text-slate-500 block">
-                  {type === "transfer" ? "From Account" : "Account"}
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+                  {type === "transfer" ? "From" : "Account"}
                 </span>
-                <span className="inline-flex items-center gap-2 text-sm font-medium text-white truncate">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate">
                   {selectedWallet && (
                     <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      className="h-2 w-2 rounded-full shrink-0"
                       style={{ backgroundColor: selectedWallet.color }}
                     />
                   )}
                   <span className="truncate">
-                    {selectedWallet?.name ?? "Select account"}
+                    {selectedWallet?.name ?? "Select"}
                   </span>
                 </span>
               </div>
-              <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+              <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
             </button>
 
             {type === "transfer" && (
@@ -437,27 +364,31 @@ function TransactionModalInner({
                 type="button"
                 onClick={() => {
                   setAutoAdvance(false);
-                  setActivePicker("toWallet");
+                  setActivePicker((p) => (p === "toWallet" ? null : "toWallet"));
                 }}
-                className="w-full flex items-center justify-between gap-2 rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+                  activePicker === "toWallet"
+                    ? "bg-emerald-500/10 border-emerald-500/50"
+                    : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+                }`}
               >
-                <div className="min-w-0">
-                  <span className="text-[11px] font-medium text-slate-500 block">
-                    To Account
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                    To
                   </span>
-                  <span className="inline-flex items-center gap-2 text-sm font-medium text-white truncate">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate">
                     {selectedToWallet && (
                       <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        className="h-2 w-2 rounded-full shrink-0"
                         style={{ backgroundColor: selectedToWallet.color }}
                       />
                     )}
                     <span className="truncate">
-                      {selectedToWallet?.name ?? "Select account"}
+                      {selectedToWallet?.name ?? "Select"}
                     </span>
                   </span>
                 </div>
-                <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
               </button>
             )}
           </div>
@@ -468,17 +399,21 @@ function TransactionModalInner({
               type="button"
               onClick={() => {
                 setAutoAdvance(false);
-                setActivePicker("category");
+                setActivePicker((p) => (p === "category" ? null : "category"));
               }}
-              className="w-full flex items-center justify-between gap-2 rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+                activePicker === "category"
+                  ? "bg-emerald-500/10 border-emerald-500/50"
+                  : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+              }`}
             >
-              <div className="min-w-0">
-                <span className="text-[11px] font-medium text-slate-500 block">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
                   Category
                 </span>
-                <span className="inline-flex items-center gap-2 text-sm font-medium text-white truncate">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate">
                   <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    className="h-2 w-2 rounded-full shrink-0"
                     style={{
                       backgroundColor: selectedCategory?.color ?? "#64748b",
                     }}
@@ -488,7 +423,7 @@ function TransactionModalInner({
                   </span>
                 </span>
               </div>
-              <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+              <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
             </button>
           )}
 
@@ -497,41 +432,49 @@ function TransactionModalInner({
             type="button"
             onClick={() => {
               setAutoAdvance(false);
-              setActivePicker("amount");
+              setActivePicker((p) => (p === "amount" ? null : "amount"));
             }}
-            className="w-full flex items-center justify-between gap-2 rounded-xl bg-[#090d16] border border-slate-800 hover:border-slate-700 px-3.5 py-2.5 text-left transition cursor-pointer"
+            className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+              activePicker === "amount"
+                ? "bg-emerald-500/10 border-emerald-500/50"
+                : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+            }`}
           >
-            <div className="min-w-0">
-              <span className="text-[11px] font-medium text-slate-500 block">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
                 Amount
               </span>
               <span
-                className={`text-lg font-bold font-mono tabular-nums ${
+                className={`text-sm font-bold font-mono tabular-nums ${
                   amount && Number(amount) > 0 ? "text-white" : "text-slate-500"
                 }`}
               >
                 {formattedAmount}
               </span>
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+            <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
           </button>
 
           {/* 5. Note */}
-          <div>
-            <label className="text-[11px] font-medium text-slate-500 block mb-1">
+          <div className="flex items-center gap-2 rounded-xl bg-[#090d16] border border-slate-800 focus-within:border-emerald-500 px-3 py-1.5">
+            <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
               Note
-            </label>
+            </span>
             <input
               type="text"
               value={note}
+              onFocus={() => {
+                setAutoAdvance(false);
+                setActivePicker(null);
+              }}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Optional note..."
-              className="w-full rounded-xl bg-[#090d16] border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+              className="w-full bg-transparent py-0.5 text-xs text-white placeholder:text-slate-600 focus:outline-none"
             />
           </div>
 
           {error && (
-            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
+            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 text-xs text-rose-300">
               {error}
             </div>
           )}
@@ -543,13 +486,13 @@ function TransactionModalInner({
                   type="button"
                   disabled={saving || deleting}
                   onClick={handleDelete}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold border transition cursor-pointer disabled:opacity-50 ${
                     confirmDelete
                       ? "bg-rose-500 hover:bg-rose-400 border-rose-500 text-white"
                       : "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300"
                   }`}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-3.5 w-3.5" />
                   {deleting ? "..." : confirmDelete ? "Confirm" : "Delete"}
                 </button>
                 <button
@@ -557,9 +500,9 @@ function TransactionModalInner({
                   disabled={saving || deleting}
                   onClick={handleDuplicate}
                   title="Duplicate with today's date"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-3 text-sm font-semibold border border-slate-700 bg-[#090d16] hover:bg-slate-800 text-slate-200 transition cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold border border-slate-700 bg-[#090d16] hover:bg-slate-800 text-slate-200 transition cursor-pointer disabled:opacity-50"
                 >
-                  <Copy className="h-4 w-4" />
+                  <Copy className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Duplicate</span>
                 </button>
               </>
@@ -567,13 +510,109 @@ function TransactionModalInner({
             <button
               type="submit"
               disabled={saving || deleting}
-              className="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-3 text-sm transition cursor-pointer"
+              className="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 text-xs sm:text-sm transition cursor-pointer"
             >
               {saving ? "Saving..." : editing ? "Save Changes" : "Add Transaction"}
             </button>
           </div>
         </form>
-      )}
+      </div>
+
+      {/* Bottom Docked Picker Region */}
+      <div className="flex-1 min-h-0 overflow-y-auto mt-3 pt-3 border-t border-slate-800/80">
+        {activePicker === "date" ? (
+          <DatePickerSheet
+            value={date}
+            onSelect={(d) => {
+              setDate(d);
+              setActivePicker(null);
+            }}
+            onClose={() => setActivePicker(null)}
+          />
+        ) : activePicker === "wallet" ? (
+          <OptionPickerSheet
+            title={type === "transfer" ? "From Account" : "Select Account"}
+            selectedId={walletId}
+            options={activeWallets.map((w) => ({
+              id: w.id,
+              label: w.name,
+              color: w.color,
+              sublabel: formatCurrency(w.balance, currency),
+            }))}
+            onSelect={handleSelectWallet}
+            onClose={() => {
+              setAutoAdvance(false);
+              setActivePicker(null);
+            }}
+          />
+        ) : activePicker === "toWallet" ? (
+          <OptionPickerSheet
+            title="To Account"
+            selectedId={toWalletId}
+            options={activeWallets
+              .filter((w) => w.id !== walletId)
+              .map((w) => ({
+                id: w.id,
+                label: w.name,
+                color: w.color,
+                sublabel: formatCurrency(w.balance, currency),
+              }))}
+            onSelect={handleSelectToWallet}
+            onClose={() => {
+              setAutoAdvance(false);
+              setActivePicker(null);
+            }}
+          />
+        ) : activePicker === "category" ? (
+          <OptionPickerSheet
+            title="Select Category"
+            selectedId={categoryId}
+            options={[
+              ...filteredCategories.map((c) => ({
+                id: c.id,
+                label: c.name,
+                color: c.color,
+              })),
+              { id: "", label: "Uncategorized", color: "#64748b" },
+            ]}
+            onSelect={handleSelectCategory}
+            onClose={() => {
+              setAutoAdvance(false);
+              setActivePicker(null);
+            }}
+            allowCreateCategory={type === "income" ? "income" : "expense"}
+            onCreateCategory={async (newName) => {
+              const catType = type === "income" ? "income" : "expense";
+              await addCategory(
+                newName,
+                catType,
+                catType === "income" ? "#10b981" : "#f97316"
+              );
+            }}
+          />
+        ) : activePicker === "amount" ? (
+          <AmountKeypadSheet
+            value={amount}
+            currency={currency}
+            onChange={setAmount}
+            onDone={handleAmountDone}
+            onClose={() => {
+              setAutoAdvance(false);
+              setActivePicker(null);
+            }}
+          />
+        ) : (
+          <div className="h-full flex items-center justify-center text-center px-4">
+            <p className="text-xs text-slate-500">
+              Tap any field above to edit, or tap{" "}
+              <span className="text-slate-300 font-medium">
+                {editing ? "Save Changes" : "Add Transaction"}
+              </span>
+              .
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

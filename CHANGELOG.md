@@ -2,6 +2,10 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.16.1] - 2026-12-08
+### Improved
+- Fixed-height docked layout in Transaction modal: pinned the top form & action buttons so switching between Date, Account, Category, and Amount pickers below never shifts the UI.
+
 ## [1.16.0] - 2026-12-08
 ### Improved
 - Reordered Transaction modal fields to **Date → Account → Category → Amount → Note** (removing quick chips).

@@ -229,7 +229,7 @@ export function OptionPickerSheet({
         </form>
       )}
 
-      <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
+      <div className="grid grid-cols-2 gap-2">
         {options.map((opt) => {
           const active = opt.id === selectedId;
           return (
