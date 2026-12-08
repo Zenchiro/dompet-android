@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Archive,
   Banknote,
@@ -10,6 +11,7 @@ import {
   Landmark,
   Pencil,
   Smartphone,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -117,19 +119,30 @@ export default function WalletsPage() {
   return (
     <AppShell onFabClick={openNew} fabLabel="Add wallet">
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Wallets</h1>
-          <p className="text-sm text-slate-400">
-            Net Worth:{" "}
-            <span className="text-white font-semibold font-mono tabular-nums">
-              {formatCurrency(netWorthBalance, currency)}
-            </span>
-            {netWorthBalance !== totalAllBalance && (
-              <span className="ml-2 text-xs text-slate-500">
-                (All wallets: {formatCurrency(totalAllBalance, currency)})
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">Wallets</h1>
+            <p className="text-sm text-slate-400">
+              Net Worth:{" "}
+              <span className="text-white font-semibold font-mono tabular-nums">
+                {formatCurrency(netWorthBalance, currency)}
               </span>
-            )}
-          </p>
+              {netWorthBalance !== totalAllBalance && (
+                <span className="ml-2 text-xs text-slate-500">
+                  (All wallets: {formatCurrency(totalAllBalance, currency)})
+                </span>
+              )}
+            </p>
+          </div>
+          <Link
+            href="/categories"
+            aria-label="Manage categories"
+            title="Manage Categories"
+            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 bg-[#0f1624] border border-slate-800/80 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition shrink-0"
+          >
+            <Tag className="h-4 w-4 text-emerald-400" />
+            <span>Categories</span>
+          </Link>
         </div>
 
         {pageError && (

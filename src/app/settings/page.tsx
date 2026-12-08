@@ -4,8 +4,8 @@ import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
   ChevronDown,
-  ChevronRight,
   Cloud,
   Download,
   FileJson,
@@ -13,7 +13,6 @@ import {
   History,
   LogOut,
   RotateCcw,
-  Tag,
   Trash2,
   Upload,
   X,
@@ -170,11 +169,20 @@ export default function SettingsPage() {
   return (
     <AppShell>
       <div className="space-y-6 max-w-3xl">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Settings & Data</h1>
-          <p className="text-sm text-slate-400">
-            Configure currency, multi-device cloud sync, and CSV/JSON backups
-          </p>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            aria-label="Back to Dashboard"
+            className="md:hidden rounded-xl p-2 bg-[#0f1624] border border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800 transition"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">Settings &amp; Data</h1>
+            <p className="text-sm text-slate-400">
+              Configure currency, multi-device cloud sync, and CSV/JSON backups
+            </p>
+          </div>
         </div>
 
         {statusMsg && (
@@ -187,26 +195,6 @@ export default function SettingsPage() {
             {errorMsg}
           </div>
         )}
-
-        {/* Categories Link */}
-        <Link
-          href="/categories"
-          className="rounded-2xl bg-[#0f1624] hover:bg-slate-800/40 border border-slate-800/80 p-5 flex items-center justify-between gap-3 transition"
-        >
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
-              <Tag className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-white">Categories</h2>
-              <p className="text-xs text-slate-400">
-                Manage {categories.filter((c) => c.type === "expense").length} expense &{" "}
-                {categories.filter((c) => c.type === "income").length} income categories
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="h-5 w-5 text-slate-500" />
-        </Link>
 
         {/* Currency */}
         <section className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 space-y-4">

@@ -2,6 +2,12 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.12.0] - 2026-12-08
+### Improved
+- Streamlined mobile bottom bar to 4 icon-only tabs (Dashboard, Ledger, Wallets, Budgets) without text labels.
+- Dashboard-only mobile top header with icon-only Sync indicator and Settings gear icon; removed the Dompet title bar on other tabs for more content space.
+- Moved Categories button into Wallets; unified floating `+` button across Wallets and Budgets; made Budget cards tap-to-edit; removed `+` / `-` signs on Ledger in favor of color-only indicators.
+
 ## [1.11.0] - 2026-12-08
 ### Improved
 - Pure-CSS GPU-accelerated animations (`prefers-reduced-motion` aware): mobile bottom-sheet slide-up, desktop modal pop-in, smooth tab transitions, collapsible panel animations, 500ms chart/budget bar fills, and tactile tap feedback.

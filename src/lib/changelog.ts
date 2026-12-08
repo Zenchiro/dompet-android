@@ -5,9 +5,20 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.11.0";
+export const APP_VERSION = "1.12.0";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.12.0",
+    date: "2026-12-08",
+    title: "Streamlined Mobile Navigation & UI Consistency",
+    changes: [
+      "Reduced mobile bottom bar to 4 icon-only tabs (Dashboard, Ledger, Wallets, Budgets)",
+      "Moved Settings gear icon and icon-only Sync indicator to Dashboard's top-right header, and hid the Dompet title bar on other tabs",
+      "Moved Categories management button into the Wallets tab",
+      "Unified floating '+' button across Wallets and Budgets, made Budget cards tap-to-edit, and switched Ledger amounts to color-only",
+    ],
+  },
   {
     version: "1.11.0",
     date: "2026-12-08",

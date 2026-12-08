@@ -141,8 +141,8 @@ export default function CategoriesPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              href="/settings"
-              aria-label="Back to Settings"
+              href="/wallets"
+              aria-label="Back to Wallets"
               className="rounded-xl p-2 bg-[#0f1624] border border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800 transition"
             >
               <ArrowLeft className="h-4 w-4" />
