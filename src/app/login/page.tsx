@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { ArrowRight, KeyRound, Mail, Sparkles, Wallet } from "lucide-react";
+import { ArrowRight, KeyRound, Mail, Sparkles } from "lucide-react";
 
 type AuthMode = "signin" | "signup" | "magic";
 
@@ -69,9 +70,13 @@ export default function LoginPage() {
     <div className="min-h-screen bg-[#090d16] flex items-center justify-center p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 mx-auto">
-            <Wallet className="h-7 w-7" />
-          </div>
+          <Image
+            src="/logo.png"
+            alt="Dompet"
+            width={56}
+            height={56}
+            className="h-14 w-14 rounded-2xl object-cover mx-auto shadow-lg"
+          />
           <h1 className="text-2xl font-bold tracking-tight text-white">Dompet</h1>
           <p className="text-sm text-slate-400">
             Personal finance synced across your mobile and desktop

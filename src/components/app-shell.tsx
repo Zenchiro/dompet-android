@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -164,9 +165,13 @@ export function AppShell({
         <div className="space-y-6">
           <div className="flex items-center justify-between px-2 pt-1">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                <Wallet className="h-5 w-5" />
-              </div>
+              <Image
+                src="/logo.png"
+                alt="Dompet"
+                width={36}
+                height={36}
+                className="h-9 w-9 rounded-xl object-cover"
+              />
               <div>
                 <span className="text-base font-bold tracking-tight text-white block leading-none">
                   Dompet
@@ -236,9 +241,13 @@ export function AppShell({
       {pathname === "/" && (
         <header className="md:hidden sticky top-0 z-30 flex items-center justify-between bg-[#090d16]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
           <Link href="/" className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-              <Wallet className="h-4 w-4" />
-            </div>
+            <Image
+              src="/logo.png"
+              alt="Dompet"
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-xl object-cover"
+            />
             <span className="font-bold text-white tracking-tight">Dompet</span>
           </Link>
           <div className="flex items-center gap-2">
