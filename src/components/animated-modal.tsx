@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useModalBackHandler } from "@/lib/use-modal-back";
 
 const EXIT_DURATION_MS = 180;
@@ -49,9 +50,9 @@ export function AnimatedModal({
     };
   }, [open, rendered]);
 
-  if (!rendered) return null;
+  if (!rendered || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       onClick={(e) => {
         if (e.target === e.currentTarget && !closing) {
@@ -69,6 +70,7 @@ export function AnimatedModal({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
