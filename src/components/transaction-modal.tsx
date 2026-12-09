@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Calendar, ChevronRight, Copy, Trash2, X } from "lucide-react";
+import { Copy, Trash2, X } from "lucide-react";
 import { useFinance } from "./finance-provider";
 import { formatCurrency, getCurrencyMeta } from "@/lib/currency";
 import { AnimatedModal } from "./animated-modal";
@@ -249,6 +249,20 @@ function TransactionModalInner({
       ? formatCurrency(Number(amount), currency)
       : `${currencyMeta.symbol} 0`;
 
+  const activeUnderline =
+    type === "expense"
+      ? "border-rose-500"
+      : type === "income"
+      ? "border-emerald-500"
+      : "border-sky-500";
+
+  const activeFocusUnderline =
+    type === "expense"
+      ? "focus-within:border-rose-500"
+      : type === "income"
+      ? "focus-within:border-emerald-500"
+      : "focus-within:border-sky-500";
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Top Pinned Form Section */}
@@ -301,7 +315,7 @@ function TransactionModalInner({
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-2">
+        <form onSubmit={handleSubmit} className="space-y-1.5">
           {/* 1. Date */}
           <button
             type="button"
@@ -309,54 +323,48 @@ function TransactionModalInner({
               setAutoAdvance(false);
               setActivePicker((p) => (p === "date" ? null : "date"));
             }}
-            className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+            className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
               activePicker === "date"
-                ? "bg-emerald-500/10 border-emerald-500/50"
-                : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+                ? activeUnderline
+                : "border-slate-800 hover:border-slate-700"
             }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
-                Date
-              </span>
-              <span className="text-xs font-medium text-white truncate">
-                {formatDisplayDate(date)}
-              </span>
-            </div>
-            <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+              Date
+            </span>
+            <span className="text-xs font-medium text-white truncate">
+              {formatDisplayDate(date)}
+            </span>
           </button>
 
           {/* 2. Account (& To Account for Transfer) */}
-          <div className={type === "transfer" ? "grid grid-cols-2 gap-2" : ""}>
+          <div className={type === "transfer" ? "grid grid-cols-2 gap-3" : ""}>
             <button
               type="button"
               onClick={() => {
                 setAutoAdvance(false);
                 setActivePicker((p) => (p === "wallet" ? null : "wallet"));
               }}
-              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+              className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
                 activePicker === "wallet"
-                  ? "bg-emerald-500/10 border-emerald-500/50"
-                  : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+                  ? activeUnderline
+                  : "border-slate-800 hover:border-slate-700"
               }`}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
-                  {type === "transfer" ? "From" : "Account"}
+              <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+                {type === "transfer" ? "From" : "Account"}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate min-w-0">
+                {selectedWallet && (
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: selectedWallet.color }}
+                  />
+                )}
+                <span className="truncate">
+                  {selectedWallet?.name ?? "Select"}
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate">
-                  {selectedWallet && (
-                    <span
-                      className="h-2 w-2 rounded-full shrink-0"
-                      style={{ backgroundColor: selectedWallet.color }}
-                    />
-                  )}
-                  <span className="truncate">
-                    {selectedWallet?.name ?? "Select"}
-                  </span>
-                </span>
-              </div>
-              <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+              </span>
             </button>
 
             {type === "transfer" && (
@@ -366,29 +374,26 @@ function TransactionModalInner({
                   setAutoAdvance(false);
                   setActivePicker((p) => (p === "toWallet" ? null : "toWallet"));
                 }}
-                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+                className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
                   activePicker === "toWallet"
-                    ? "bg-emerald-500/10 border-emerald-500/50"
-                    : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+                    ? activeUnderline
+                    : "border-slate-800 hover:border-slate-700"
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-medium text-slate-500 shrink-0">
-                    To
+                <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                  To
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate min-w-0">
+                  {selectedToWallet && (
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{ backgroundColor: selectedToWallet.color }}
+                    />
+                  )}
+                  <span className="truncate">
+                    {selectedToWallet?.name ?? "Select"}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate">
-                    {selectedToWallet && (
-                      <span
-                        className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: selectedToWallet.color }}
-                      />
-                    )}
-                    <span className="truncate">
-                      {selectedToWallet?.name ?? "Select"}
-                    </span>
-                  </span>
-                </div>
-                <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                </span>
               </button>
             )}
           </div>
@@ -401,29 +406,26 @@ function TransactionModalInner({
                 setAutoAdvance(false);
                 setActivePicker((p) => (p === "category" ? null : "category"));
               }}
-              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+              className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
                 activePicker === "category"
-                  ? "bg-emerald-500/10 border-emerald-500/50"
-                  : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+                  ? activeUnderline
+                  : "border-slate-800 hover:border-slate-700"
               }`}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
-                  Category
+              <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+                Category
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate min-w-0">
+                <span
+                  className="h-2 w-2 rounded-full shrink-0"
+                  style={{
+                    backgroundColor: selectedCategory?.color ?? "#64748b",
+                  }}
+                />
+                <span className="truncate">
+                  {selectedCategory?.name ?? "Uncategorized"}
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate">
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{
-                      backgroundColor: selectedCategory?.color ?? "#64748b",
-                    }}
-                  />
-                  <span className="truncate">
-                    {selectedCategory?.name ?? "Uncategorized"}
-                  </span>
-                </span>
-              </div>
-              <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+              </span>
             </button>
           )}
 
@@ -434,29 +436,28 @@ function TransactionModalInner({
               setAutoAdvance(false);
               setActivePicker((p) => (p === "amount" ? null : "amount"));
             }}
-            className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left border transition cursor-pointer ${
+            className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
               activePicker === "amount"
-                ? "bg-emerald-500/10 border-emerald-500/50"
-                : "bg-[#090d16] border-slate-800 hover:border-slate-700"
+                ? activeUnderline
+                : "border-slate-800 hover:border-slate-700"
             }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
-                Amount
-              </span>
-              <span
-                className={`text-sm font-bold font-mono tabular-nums ${
-                  amount && Number(amount) > 0 ? "text-white" : "text-slate-500"
-                }`}
-              >
-                {formattedAmount}
-              </span>
-            </div>
-            <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+            <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+              Amount
+            </span>
+            <span
+              className={`text-sm font-bold font-mono tabular-nums ${
+                amount && Number(amount) > 0 ? "text-white" : "text-slate-500"
+              }`}
+            >
+              {formattedAmount}
+            </span>
           </button>
 
           {/* 5. Note */}
-          <div className="flex items-center gap-2 rounded-xl bg-[#090d16] border border-slate-800 focus-within:border-emerald-500 px-3 py-1.5">
+          <div
+            className={`flex items-center gap-2 border-b border-slate-800 px-1 py-2 transition ${activeFocusUnderline}`}
+          >
             <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
               Note
             </span>
@@ -469,7 +470,7 @@ function TransactionModalInner({
               }}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Optional note..."
-              className="w-full bg-transparent py-0.5 text-xs text-white placeholder:text-slate-600 focus:outline-none"
+              className="w-full bg-transparent text-xs text-white placeholder:text-slate-600 focus:outline-none"
             />
           </div>
 

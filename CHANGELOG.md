@@ -2,6 +2,10 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [1.16.2] - 2026-12-09
+### Improved
+- Minimalist underline rows in the Transaction modal (`Date`, `Account`, `Category`, `Amount`, `Note`) without trailing chevrons, with type-matched active underline highlights (rose, emerald, sky).
+
 ## [1.16.1] - 2026-12-08
 ### Improved
 - Fixed-height docked layout in Transaction modal: pinned the top form & action buttons so switching between Date, Account, Category, and Amount pickers below never shifts the UI.

@@ -5,9 +5,18 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.16.1";
+export const APP_VERSION = "1.16.2";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.16.2",
+    date: "2026-12-09",
+    title: "Minimalist Underline Transaction Form",
+    changes: [
+      "Replaced rounded pill boxes in the Transaction form with clean borderless underline rows",
+      "Added type-matched active underline highlights (rose for Expense, emerald for Income, sky for Transfer) and removed trailing chevrons",
+    ],
+  },
   {
     version: "1.16.1",
     date: "2026-12-08",
