@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { FinanceProvider } from "@/components/finance-provider";
+import { NativeBridge } from "@/components/native-bridge";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,18 +17,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Dompet — Personal Finance",
   description:
-    "Synced personal finance, wallets, budgets, and analytics across mobile and desktop.",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Dompet",
-  },
+    "Offline-first personal finance, wallets, budgets, and analytics.",
   icons: {
-    icon: [
-      { url: "/logo.svg", type: "image/svg+xml" },
-      { url: "/logo.png", type: "image/png" },
-    ],
-    apple: "/logo.png",
+    icon: [{ url: "/logo.png", type: "image/png" }],
   },
 };
 
@@ -49,7 +41,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full bg-[#090d16] text-slate-100 font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
-        <FinanceProvider>{children}</FinanceProvider>
+        <FinanceProvider>
+          <NativeBridge />
+          {children}
+        </FinanceProvider>
       </body>
     </html>
   );

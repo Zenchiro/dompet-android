@@ -6,13 +6,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
-  Cloud,
-  CloudOff,
   Home,
-  LogOut,
   PieChart,
   Plus,
-  RefreshCw,
   Settings,
   Wallet,
 } from "lucide-react";
@@ -38,125 +34,12 @@ export function AppShell({
   onFabClick?: () => void;
   fabLabel?: string;
 }) {
-  const pathname = usePathname();
+  const rawPathname = usePathname();
+  const pathname = rawPathname && rawPathname.length > 1 ? rawPathname.replace(/\/+$/, "") : rawPathname || "/";
   const {
-    isDemo,
-    syncStatus,
-    pendingOfflineCount,
-    profile,
     quickAddOpen,
     setQuickAddOpen,
-    refreshData,
-    signOut,
   } = useFinance();
-
-  const syncBadge = () => {
-    if (isDemo) {
-      return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[11px] font-medium text-amber-300">
-          <CloudOff className="h-3 w-3" />
-          Demo Mode
-        </span>
-      );
-    }
-    if (syncStatus === "offline") {
-      return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[11px] font-medium text-amber-300">
-          <CloudOff className="h-3 w-3" />
-          Offline{pendingOfflineCount > 0 ? ` (${pendingOfflineCount} queued)` : ""}
-        </span>
-      );
-    }
-    if (syncStatus === "syncing") {
-      return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 px-2.5 py-1 text-[11px] font-medium text-sky-300">
-          <RefreshCw className="h-3 w-3 animate-spin" />
-          Syncing
-        </span>
-      );
-    }
-    if (syncStatus === "error") {
-      return (
-        <button
-          type="button"
-          onClick={() => refreshData()}
-          className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 border border-rose-500/25 px-2.5 py-1 text-[11px] font-medium text-rose-300"
-        >
-          <CloudOff className="h-3 w-3" />
-          Retry Sync
-        </button>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
-        <Cloud className="h-3 w-3" />
-        Synced
-      </span>
-    );
-  };
-
-  const syncIconBadge = () => {
-    if (isDemo) {
-      return (
-        <span
-          title="Demo Mode"
-          aria-label="Demo Mode"
-          className="rounded-xl p-2 bg-amber-500/10 border border-amber-500/25 text-amber-300"
-        >
-          <CloudOff className="h-4 w-4" />
-        </span>
-      );
-    }
-    if (syncStatus === "offline") {
-      return (
-        <span
-          title={`Offline${pendingOfflineCount > 0 ? ` (${pendingOfflineCount} queued)` : ""}`}
-          aria-label="Offline"
-          className="relative rounded-xl p-2 bg-amber-500/10 border border-amber-500/25 text-amber-300"
-        >
-          <CloudOff className="h-4 w-4" />
-          {pendingOfflineCount > 0 && (
-            <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-amber-400 text-[10px] font-bold text-slate-950 flex items-center justify-center">
-              {pendingOfflineCount}
-            </span>
-          )}
-        </span>
-      );
-    }
-    if (syncStatus === "syncing") {
-      return (
-        <span
-          title="Syncing"
-          aria-label="Syncing"
-          className="rounded-xl p-2 bg-sky-500/10 border border-sky-500/25 text-sky-300"
-        >
-          <RefreshCw className="h-4 w-4 animate-spin" />
-        </span>
-      );
-    }
-    if (syncStatus === "error") {
-      return (
-        <button
-          type="button"
-          onClick={() => refreshData()}
-          title="Sync error — tap to retry"
-          aria-label="Retry sync"
-          className="rounded-xl p-2 bg-rose-500/10 border border-rose-500/25 text-rose-300 cursor-pointer"
-        >
-          <CloudOff className="h-4 w-4" />
-        </button>
-      );
-    }
-    return (
-      <span
-        title="Synced"
-        aria-label="Synced"
-        className="rounded-xl p-2 bg-emerald-500/10 border border-emerald-500/25 text-emerald-300"
-      >
-        <Cloud className="h-4 w-4" />
-      </span>
-    );
-  };
 
   return (
     <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col md:flex-row">
@@ -213,26 +96,15 @@ export function AppShell({
         </div>
 
         <div className="space-y-3 border-t border-slate-800/80 pt-4">
-          <div className="flex items-center justify-between px-1">{syncBadge()}</div>
           <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-[#090d16] border border-slate-800/80">
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-200 truncate">
-                {profile?.full_name || "Personal Account"}
+                Personal Account
               </p>
               <p className="text-[11px] text-slate-500 truncate">
-                {profile?.email || "Local device"}
+                Local device
               </p>
             </div>
-            {!isDemo && (
-              <button
-                type="button"
-                onClick={signOut}
-                title="Sign out"
-                className="rounded-lg p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            )}
           </div>
         </div>
       </aside>
@@ -251,7 +123,6 @@ export function AppShell({
             <span className="font-bold text-white tracking-tight">Dompet</span>
           </Link>
           <div className="flex items-center gap-2">
-            {syncIconBadge()}
             <Link
               href="/settings"
               aria-label="Settings"

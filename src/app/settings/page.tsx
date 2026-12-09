@@ -6,48 +6,38 @@ import {
   AlertTriangle,
   ArrowLeft,
   ChevronDown,
-  Cloud,
   Download,
   FileJson,
   FileSpreadsheet,
   History,
-  LogOut,
   RotateCcw,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import {
-  LAST_RESET_BACKUP_KEY,
-  useFinance,
-} from "@/components/finance-provider";
+import { useFinance } from "@/components/finance-provider";
 import { APP_VERSION, CHANGELOG } from "@/lib/changelog";
 import { CURRENCIES, formatCurrency } from "@/lib/currency";
-import {
-  downloadTextFile,
-  exportStateToJson,
-  exportTransactionsToCsv,
-} from "@/lib/csv";
+import { exportTransactionsToCsv } from "@/lib/csv";
+import { buildBackup } from "@/lib/backup";
+import { fileStamp, saveAndShare } from "@/lib/native-files";
 import { AnimatedModal } from "@/components/animated-modal";
 import type { CurrencyCode } from "@/lib/types";
 
 export default function SettingsPage() {
   const {
-    profile,
-    wallets,
+    settings,
+    walletRecords,
     categories,
     transactions,
     budgets,
     currency,
-    isDemo,
-    lastSyncedAt,
+    lastResetBackup,
     updateCurrency,
     importCsv,
     importJson,
-    resetDemoData,
     resetAllData,
-    signOut,
   } = useFinance();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -58,25 +48,8 @@ export default function SettingsPage() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [resetting, setResetting] = useState(false);
+  const [pendingRestoreJson, setPendingRestoreJson] = useState<string | null>(null);
   const [changelogOpen, setChangelogOpen] = useState(false);
-  const [lastAutoBackup, setLastAutoBackup] = useState<{
-    savedAt: string;
-    json: string;
-  } | null>(null);
-
-  React.useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      try {
-        const raw = localStorage.getItem(LAST_RESET_BACKUP_KEY);
-        if (raw) {
-          setLastAutoBackup(JSON.parse(raw));
-        }
-      } catch {
-        // Ignore corrupt backup
-      }
-    });
-    return () => cancelAnimationFrame(id);
-  }, []);
 
   async function handleConfirmReset(e: React.FormEvent) {
     e.preventDefault();
@@ -86,12 +59,6 @@ export default function SettingsPage() {
     setResetting(true);
     try {
       await resetAllData();
-      try {
-        const raw = localStorage.getItem(LAST_RESET_BACKUP_KEY);
-        if (raw) setLastAutoBackup(JSON.parse(raw));
-      } catch {
-        // Ignore
-      }
       setResetModalOpen(false);
       setResetConfirmText("");
       setStatusMsg(
@@ -110,22 +77,44 @@ export default function SettingsPage() {
     setStatusMsg(`Primary currency updated to ${next}.`);
   }
 
-  function handleExportCsv() {
-    const csv = exportTransactionsToCsv(transactions, wallets, categories);
-    const stamp = new Date().toISOString().slice(0, 10);
-    downloadTextFile(`dompet-transactions-${stamp}.csv`, csv, "text/csv;charset=utf-8");
+  async function handleExportCsv() {
+    setStatusMsg(null);
+    setErrorMsg(null);
+    try {
+      const csv = exportTransactionsToCsv(transactions, walletRecords, categories);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const savedTo = await saveAndShare(
+        `dompet-transactions-${stamp}.csv`,
+        csv,
+        "text/csv;charset=utf-8"
+      );
+      setStatusMsg(`CSV exported to ${savedTo}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to export CSV.");
+    }
   }
 
-  function handleExportJson() {
-    const json = exportStateToJson({
-      profile,
-      wallets,
-      categories,
-      transactions,
-      budgets,
-    });
-    const stamp = new Date().toISOString().slice(0, 10);
-    downloadTextFile(`dompet-backup-${stamp}.json`, json, "application/json");
+  async function handleExportJson() {
+    setStatusMsg(null);
+    setErrorMsg(null);
+    try {
+      const json = buildBackup({
+        settings,
+        wallets: walletRecords,
+        categories,
+        transactions,
+        budgets,
+      });
+      const stamp = new Date().toISOString().slice(0, 10);
+      const savedTo = await saveAndShare(
+        `dompet-backup-${stamp}.json`,
+        json,
+        "application/json"
+      );
+      setStatusMsg(`JSON backup saved to ${savedTo}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to export JSON backup.");
+    }
   }
 
   async function handleImportCsv(e: React.ChangeEvent<HTMLInputElement>) {
@@ -151,18 +140,32 @@ export default function SettingsPage() {
     if (!file) return;
     setStatusMsg(null);
     setErrorMsg(null);
-    setImporting(true);
     try {
       const text = await file.text();
-      const res = await importJson(text);
+      setPendingRestoreJson(text);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to read backup file.");
+    } finally {
+      e.target.value = "";
+    }
+  }
+
+  async function handleConfirmRestore() {
+    if (!pendingRestoreJson) return;
+    setStatusMsg(null);
+    setErrorMsg(null);
+    setImporting(true);
+    try {
+      const res = await importJson(pendingRestoreJson);
+      setPendingRestoreJson(null);
       setStatusMsg(
         `Restored ${res.transactions} transactions, ${res.wallets} wallets, and ${res.budgets} budgets from JSON backup.`
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to import JSON backup.");
+      setPendingRestoreJson(null);
     } finally {
       setImporting(false);
-      e.target.value = "";
     }
   }
 
@@ -180,7 +183,7 @@ export default function SettingsPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white">Settings &amp; Data</h1>
             <p className="text-sm text-slate-400">
-              Configure currency, multi-device cloud sync, and CSV/JSON backups
+              Configure currency and local CSV/JSON backups
             </p>
           </div>
         </div>
@@ -201,7 +204,7 @@ export default function SettingsPage() {
           <div>
             <h2 className="text-base font-semibold text-white">Primary Currency</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Synced across your mobile and desktop devices. Preview:{" "}
+              Stored locally on this device. Preview:{" "}
               <span className="text-white font-mono">
                 {formatCurrency(1250000, currency)}
               </span>
@@ -288,68 +291,6 @@ export default function SettingsPage() {
           </p>
         </section>
 
-        {/* Sync & Account */}
-        <section className="rounded-2xl bg-[#0f1624] border border-slate-800/80 p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <Cloud className="h-5 w-5 text-emerald-400" />
-            <h2 className="text-base font-semibold text-white">Multi-Device Sync</h2>
-          </div>
-
-          {isDemo ? (
-            <div className="space-y-3">
-              <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-4 text-xs text-amber-200 leading-relaxed">
-                Currently running in <strong>Local Demo Mode</strong> (data is saved in this
-                browser&apos;s localStorage). To sync automatically between your mobile and
-                desktop, create a free Supabase project, run{" "}
-                <code className="text-white">supabase/schema.sql</code>, and set{" "}
-                <code className="text-white">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-                <code className="text-white">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in{" "}
-                <code className="text-white">.env.local</code>.
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetDemoData();
-                    setStatusMsg("Demo data reset to defaults.");
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 transition cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Demo Data
-                </button>
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-medium text-white transition"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Go to Sign In
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-sm text-slate-200">
-                  Signed in as <span className="font-semibold">{profile?.email}</span>
-                </p>
-                <p className="text-xs text-slate-500">
-                  Last synced:{" "}
-                  {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : "Active"}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={signOut}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 px-4 py-2 text-sm font-medium text-rose-300 transition cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign Out
-              </button>
-            </div>
-          )}
-        </section>
-
         {/* Danger Zone / Reset Data */}
         <section className="rounded-2xl bg-[#0f1624] border border-rose-500/25 p-5 space-y-4">
           <div className="flex items-center gap-2">
@@ -375,17 +316,15 @@ export default function SettingsPage() {
               Reset All Data
             </button>
 
-            {lastAutoBackup && (
+            {lastResetBackup && (
               <>
                 <button
                   type="button"
-                  onClick={() => {
-                    const stamp = lastAutoBackup.savedAt
-                      .slice(0, 19)
-                      .replace(/[T:]/g, "-");
-                    downloadTextFile(
+                  onClick={async () => {
+                    const stamp = fileStamp(new Date(lastResetBackup.savedAt));
+                    await saveAndShare(
                       `dompet-pre-reset-backup-${stamp}.json`,
-                      lastAutoBackup.json,
+                      lastResetBackup.json,
                       "application/json"
                     );
                   }}
@@ -393,7 +332,7 @@ export default function SettingsPage() {
                 >
                   <Download className="h-3.5 w-3.5 text-emerald-400" />
                   Download Last Auto-Backup (
-                  {new Date(lastAutoBackup.savedAt).toLocaleString()})
+                  {new Date(lastResetBackup.savedAt).toLocaleString()})
                 </button>
                 <button
                   type="button"
@@ -403,7 +342,7 @@ export default function SettingsPage() {
                     setErrorMsg(null);
                     setImporting(true);
                     try {
-                      const res = await importJson(lastAutoBackup.json);
+                      const res = await importJson(lastResetBackup.json);
                       setStatusMsg(
                         `Restored ${res.transactions} transactions and ${res.budgets} budgets from last auto-backup.`
                       );
@@ -539,6 +478,50 @@ export default function SettingsPage() {
                 </button>
               </div>
             </form>
+      </AnimatedModal>
+      <AnimatedModal
+        open={pendingRestoreJson !== null}
+        onClose={() => setPendingRestoreJson(null)}
+        backdropClassName="bg-black/75"
+        panelClassName="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-sky-500/30 p-6 shadow-2xl space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sky-400">
+            <FileJson className="h-5 w-5" />
+            <h2 className="text-lg font-semibold text-white">Restore JSON Backup?</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPendingRestoreJson(null)}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-300 leading-relaxed">
+          This replaces all current wallets, categories, transactions, and budgets with
+          the selected backup file. A safety snapshot of your current data will be saved
+          first.
+        </p>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPendingRestoreJson(null)}
+            className="flex-1 rounded-xl bg-slate-800 hover:bg-slate-700 py-2.5 text-sm font-medium text-slate-200 transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={importing}
+            onClick={handleConfirmRestore}
+            className="flex-1 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 py-2.5 text-sm font-semibold text-slate-950 transition cursor-pointer"
+          >
+            {importing ? "Restoring..." : "Replace & Restore"}
+          </button>
+        </div>
       </AnimatedModal>
     </AppShell>
   );

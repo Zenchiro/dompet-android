@@ -12,42 +12,45 @@ export type CurrencyCode =
   | "JPY"
   | "AUD";
 
-export interface Profile {
-  id: string;
-  email: string | null;
-  full_name: string | null;
+/** App-wide preferences (replaces the old cloud `Profile`). */
+export interface Settings {
   currency: CurrencyCode;
+}
+
+/**
+ * Persisted wallet record. The current balance is NOT stored; it is derived as
+ * `opening_balance + Σ(transactions)` (see `computeBalances` in finance-math.ts).
+ */
+export interface WalletRecord {
+  id: string;
+  name: string;
+  type: WalletType;
+  opening_balance: number;
+  color: string;
+  icon: string;
+  is_archived: boolean;
+  include_in_net_worth: boolean;
   created_at: string;
   updated_at: string;
 }
 
-export interface Wallet {
-  id: string;
-  user_id: string;
-  name: string;
-  type: WalletType;
+/** Wallet as exposed to the UI: the persisted record plus its derived balance. */
+export interface Wallet extends WalletRecord {
   balance: number;
-  color: string;
-  icon: string;
-  is_archived: boolean;
-  include_in_net_worth?: boolean;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface Category {
   id: string;
-  user_id: string;
   name: string;
   type: CategoryType;
   color: string;
   icon: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface Transaction {
   id: string;
-  user_id: string;
   type: TransactionType;
   amount: number;
   wallet_id: string;
@@ -61,7 +64,6 @@ export interface Transaction {
 
 export interface Budget {
   id: string;
-  user_id: string;
   category_id: string;
   amount: number;
   month: string; // YYYY-MM
@@ -69,9 +71,10 @@ export interface Budget {
   updated_at: string;
 }
 
-export interface FinanceState {
-  profile: Profile | null;
-  wallets: Wallet[];
+/** Everything that is persisted on the device (and in a backup file). */
+export interface FinanceData {
+  settings: Settings;
+  wallets: WalletRecord[];
   categories: Category[];
   transactions: Transaction[];
   budgets: Budget[];

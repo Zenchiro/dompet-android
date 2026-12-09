@@ -1,4 +1,4 @@
-import type { Category, FinanceState, Transaction, TransactionType, Wallet } from "./types";
+import type { Category, Transaction, TransactionType, WalletRecord } from "./types.ts";
 
 function escapeCsvCell(value: string): string {
   if (/[",\n\r]/.test(value)) {
@@ -9,7 +9,7 @@ function escapeCsvCell(value: string): string {
 
 export function exportTransactionsToCsv(
   transactions: Transaction[],
-  wallets: Wallet[],
+  wallets: WalletRecord[],
   categories: Category[]
 ): string {
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
@@ -29,18 +29,6 @@ export function exportTransactionsToCsv(
   return [headers, ...rows]
     .map((row) => row.map(escapeCsvCell).join(","))
     .join("\n");
-}
-
-export function exportStateToJson(state: FinanceState): string {
-  return JSON.stringify(
-    {
-      exported_at: new Date().toISOString(),
-      app: "Dompet",
-      ...state,
-    },
-    null,
-    2
-  );
 }
 
 export interface ParsedCsvRow {
@@ -125,16 +113,4 @@ export function parseTransactionsCsv(csvText: string): ParsedCsvRow[] {
   }
 
   return results;
-}
-
-export function downloadTextFile(filename: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }

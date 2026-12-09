@@ -2,6 +2,15 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [2.0.0] - 2026-12-09
+### Changed (Breaking)
+- **Offline Android APK**: Converted Dompet into a standalone offline Android app (`com.dompet.app`) via Capacitor static export, keeping the exact same UI and UX.
+- **Removed Cloud & PWA**: Removed Supabase Auth/Postgres/Realtime, Vercel deployment scaffolding, PWA manifest, and service worker.
+- **Local IndexedDB Storage**: Replaced `localStorage` JSON blobs with per-record IndexedDB persistence via Dexie (`src/lib/db.ts`).
+- **Derived Wallet Balances**: Wallet balances are now computed as `opening_balance + Σ(transactions)` with currency-aware rounding (`src/lib/finance-math.ts`).
+- **Local Backup & Replace-All Restore**: JSON/CSV exports save to `Documents/Dompet/` and open the Android Share Sheet; JSON restore uses replace-all semantics with an automatic pre-restore safety snapshot.
+- **Native Integration**: Added Android hardware back button handling (via `useModalBackHandler` + `@capacitor/app`) and dark status bar (`#090d16`).
+
 ## [1.16.2] - 2026-12-09
 ### Improved
 - Minimalist underline rows in the Transaction modal (`Date`, `Account`, `Category`, `Amount`, `Note`) without trailing chevrons, with type-matched active underline highlights (rose, emerald, sky).

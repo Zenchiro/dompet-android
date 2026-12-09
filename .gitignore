@@ -42,3 +42,18 @@ money-manager-import.csv
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# android & release outputs
+/dist/
+/android/keystore/
+/android/keystore.properties
+*.jks
+*.keystore
+/android/local.properties
+/android/.idea/
+*.iml
+/android/.gradle/
+/android/app/build/
+/android/build/
+/android/capacitor-cordova-android-plugins/build/
+/android/app/src/main/assets/public/

@@ -5,9 +5,21 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "1.16.2";
+export const APP_VERSION = "2.0.0";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "2.0.0",
+    date: "2026-12-09",
+    title: "Offline Android APK & Local IndexedDB Storage",
+    changes: [
+      "Converted Dompet into a standalone offline Android APK using Capacitor (same UI & UX)",
+      "Replaced Supabase cloud sync, auth, and Vercel PWA files with local IndexedDB (Dexie) per-record persistence",
+      "Switched wallet balances to derived calculation (opening_balance + transactions) with currency-aware rounding",
+      "Added native Android export & share to Documents/Dompet/ and replace-all JSON restore with pre-restore safety snapshots",
+      "Added Android hardware back button integration (modals close first, then navigation, then app exit)",
+    ],
+  },
   {
     version: "1.16.2",
     date: "2026-12-09",

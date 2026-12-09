@@ -344,7 +344,7 @@ export default function DashboardPage() {
                     const params = new URLSearchParams();
                     if (currentMonth) params.set("month", currentMonth);
                     params.set("category", catId);
-                    router.push(`/transactions?${params.toString()}`);
+                    router.push(`/transactions/?${params.toString()}`);
                   }}
                 />
               </div>

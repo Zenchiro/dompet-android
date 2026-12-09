@@ -17,4 +17,5 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 <!-- END:nextjs-agent-upgrade -->
 
 ## Project Architecture & Decisions
-Before making architectural, sync, or UI changes, read [DECISIONS.md](./DECISIONS.md) for the full record of design decisions, invariants (e.g. `createPortal` modals, `cacheComponents` date handling, soft-delete delta sync), and conventions.
+Before making architectural, data, or UI changes, read [DECISIONS.md](./DECISIONS.md) for the full record of design decisions, invariants (e.g. `createPortal` modals, static export `output: "export"` without `cacheComponents`, derived wallet balances, IndexedDB persistence), and conventions.
+On Windows PowerShell, use `npm.cmd` and `npx.cmd` if script execution policy blocks `.ps1` shims.

@@ -1,22 +1,32 @@
 {
   "name": "dompet",
-  "version": "1.16.2",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "cap:sync": "next build && cap sync android",
+    "android:open": "cap open android",
+    "apk:release": "next build && cap sync android && cd android && gradlew.bat assembleRelease",
+    "clean": "powershell -NoProfile -Command \"Remove-Item -Recurse -Force .next,out,tsconfig.tsbuildinfo,android/app/build,android/.gradle -ErrorAction SilentlyContinue\"",
+    "test": "node --test src/lib/__tests__/"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.120.0",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
+    "dexie": "^4.4.7",
     "lucide-react": "^1.88.0",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
