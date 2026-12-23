@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatedModal } from "./animated-modal";
 
 const MONTHS_SHORT = [
@@ -71,14 +71,14 @@ export function MonthPickerBar({
   return (
     <>
       <div
-        className={`rounded-2xl bg-[#0f1624] border border-slate-800/80 px-3 py-2 flex items-center justify-between gap-2 ${className}`}
+        className={`rounded-3xl bg-surface border border-accent-border/50 card-shadow px-3 py-2 flex items-center justify-between gap-2 ${className}`}
       >
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
             aria-label="Previous month"
-            className="rounded-xl p-2 text-slate-300 hover:text-white hover:bg-slate-800 active:scale-95 transition cursor-pointer"
+            className="rounded-xl p-2 text-ink-2 hover:text-ink hover:bg-surface-2 active:scale-95 transition cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -86,7 +86,7 @@ export function MonthPickerBar({
           <button
             type="button"
             onClick={openModal}
-            className="rounded-xl px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-800/80 active:scale-95 transition cursor-pointer whitespace-nowrap"
+            className="rounded-xl px-3 py-1.5 text-sm font-extrabold text-accent-ink hover:bg-accent-soft/60 active:scale-95 transition cursor-pointer whitespace-nowrap"
           >
             {displayLabel}
           </button>
@@ -95,7 +95,7 @@ export function MonthPickerBar({
             type="button"
             onClick={() => shiftMonth(1)}
             aria-label="Next month"
-            className="rounded-xl p-2 text-slate-300 hover:text-white hover:bg-slate-800 active:scale-95 transition cursor-pointer"
+            className="rounded-xl p-2 text-ink-2 hover:text-ink hover:bg-surface-2 active:scale-95 transition cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -107,27 +107,17 @@ export function MonthPickerBar({
       <AnimatedModal
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        panelClassName="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-[#0f1624] border border-slate-800 overflow-hidden shadow-2xl"
+        panelClassName="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-surface border border-line pt-5 overflow-hidden shadow-2xl"
       >
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#131c2e] border-b border-slate-800">
-          <span className="text-sm font-semibold text-white">Date</span>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={jumpThisMonth}
-              className="text-xs font-semibold tracking-wide text-emerald-400 hover:text-emerald-300 uppercase cursor-pointer"
-            >
-              This Month
-            </button>
-            <button
-              type="button"
-              onClick={() => setPickerOpen(false)}
-              aria-label="Close date picker"
-              className="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+        <div className="relative flex items-center justify-center px-5 pb-3.5 border-b border-line">
+          <span className="text-sm font-bold text-ink">Date</span>
+          <button
+            type="button"
+            onClick={jumpThisMonth}
+            className="absolute right-5 text-xs font-bold tracking-wide text-accent-ink hover:opacity-80 uppercase cursor-pointer"
+          >
+            This Month
+          </button>
         </div>
 
         <div className="p-5 space-y-4">
@@ -136,18 +126,18 @@ export function MonthPickerBar({
               type="button"
               onClick={() => setModalYear((y) => y - 1)}
               aria-label="Previous year"
-              className="rounded-xl p-2 text-slate-300 hover:text-white hover:bg-slate-800 active:scale-95 transition cursor-pointer"
+              className="rounded-xl p-2 text-ink-2 hover:text-ink hover:bg-surface-2 active:scale-95 transition cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="text-base font-bold text-white tabular-nums">
+            <span className="text-base font-extrabold text-ink tabular-nums">
               {modalYear}
             </span>
             <button
               type="button"
               onClick={() => setModalYear((y) => y + 1)}
               aria-label="Next year"
-              className="rounded-xl p-2 text-slate-300 hover:text-white hover:bg-slate-800 active:scale-95 transition cursor-pointer"
+              className="rounded-xl p-2 text-ink-2 hover:text-ink hover:bg-surface-2 active:scale-95 transition cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -162,10 +152,10 @@ export function MonthPickerBar({
                   key={m}
                   type="button"
                   onClick={() => pickMonth(idx)}
-                  className={`rounded-xl py-2.5 text-xs font-semibold uppercase tracking-wide transition active:scale-95 cursor-pointer ${
+                  className={`rounded-2xl py-2.5 text-xs font-bold uppercase tracking-wide transition active:scale-95 cursor-pointer ${
                     isSelected
-                      ? "bg-emerald-500/20 border border-emerald-500/45 text-emerald-300"
-                      : "bg-[#090d16] border border-slate-800/80 text-slate-300 hover:text-white hover:border-slate-700"
+                      ? "bg-accent-soft border border-accent-border text-accent-ink"
+                      : "bg-surface-2 border border-line/70 text-ink-2 hover:text-ink hover:border-line-strong"
                   }`}
                 >
                   {m}

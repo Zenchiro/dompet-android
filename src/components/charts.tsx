@@ -11,7 +11,7 @@ export interface MonthlyPoint {
   expense: number;
 }
 
-export function CashflowBarChart({
+export const CashflowBarChart = React.memo(function CashflowBarChart({
   data,
   currency,
 }: {
@@ -25,13 +25,13 @@ export function CashflowBarChart({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-end gap-4 text-xs text-slate-400">
+      <div className="flex items-center justify-end gap-4 text-xs text-ink-2">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" />
+          <span className="h-2.5 w-2.5 rounded-full bg-income" />
           Income
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-rose-400" />
+          <span className="h-2.5 w-2.5 rounded-full bg-expense" />
           Expense
         </span>
       </div>
@@ -47,32 +47,36 @@ export function CashflowBarChart({
             >
               <div className="relative flex items-end justify-center gap-1.5 w-full h-32">
                 {/* Tooltip on hover */}
-                <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-11 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-[10px] shadow-xl">
-                  <div className="text-emerald-400">
+                <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-11 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap rounded-xl bg-surface border border-line px-2 py-1 text-[10px] shadow-lg">
+                  <div className="text-income font-semibold">
                     +{formatCurrency(d.income, currency, true)}
                   </div>
-                  <div className="text-rose-400">
+                  <div className="text-expense font-semibold">
                     -{formatCurrency(d.expense, currency, true)}
                   </div>
                 </div>
 
                 <div
-                  style={{ height: `${Math.max(incPct, d.income > 0 ? 6 : 2)}%` }}
-                  className="w-3 sm:w-4 rounded-t-md bg-emerald-400/90 group-hover:bg-emerald-300 transition-all duration-500 ease-out"
+                  style={{
+                    transform: `scaleY(${Math.max(incPct, d.income > 0 ? 6 : 2) / 100})`,
+                  }}
+                  className="w-3 sm:w-4 h-full origin-bottom rounded-t-lg bg-income/85 group-hover:bg-income transition-transform duration-500 ease-out"
                 />
                 <div
-                  style={{ height: `${Math.max(expPct, d.expense > 0 ? 6 : 2)}%` }}
-                  className="w-3 sm:w-4 rounded-t-md bg-rose-400/90 group-hover:bg-rose-300 transition-all duration-500 ease-out"
+                  style={{
+                    transform: `scaleY(${Math.max(expPct, d.expense > 0 ? 6 : 2) / 100})`,
+                  }}
+                  className="w-3 sm:w-4 h-full origin-bottom rounded-t-lg bg-expense/85 group-hover:bg-expense transition-transform duration-500 ease-out"
                 />
               </div>
-              <span className="text-[11px] font-medium text-slate-400">{d.label}</span>
+              <span className="text-[11px] font-semibold text-ink-3">{d.label}</span>
             </div>
           );
         })}
       </div>
     </div>
   );
-}
+});
 
 export interface CategorySlice {
   id: string;
@@ -82,7 +86,7 @@ export interface CategorySlice {
   percent: number;
 }
 
-export function CategoryDonutChart({
+export const CategoryDonutChart = React.memo(function CategoryDonutChart({
   slices,
   total,
   currency,
@@ -95,7 +99,7 @@ export function CategoryDonutChart({
 }) {
   if (slices.length === 0 || total <= 0) {
     return (
-      <div className="h-44 flex items-center justify-center text-xs text-slate-500">
+      <div className="h-44 flex items-center justify-center text-xs text-ink-3">
         No expense data for this month yet.
       </div>
     );
@@ -122,7 +126,7 @@ export function CategoryDonutChart({
             cy="70"
             r={radius}
             fill="transparent"
-            stroke="#1e293b"
+            stroke="var(--border)"
             strokeWidth="16"
           />
           {segments.map((s) => (
@@ -143,10 +147,10 @@ export function CategoryDonutChart({
           ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] uppercase tracking-wider text-ink-3 font-semibold">
             Spent
           </span>
-          <span className="text-xs font-bold text-white truncate max-w-full">
+          <span className="text-xs font-extrabold text-ink truncate max-w-full tabular-nums">
             {formatCurrency(total, currency, true)}
           </span>
         </div>
@@ -158,8 +162,8 @@ export function CategoryDonutChart({
             key={s.id}
             type="button"
             onClick={() => onSelectCategory?.(s.id)}
-            className={`w-full flex items-center justify-between text-xs gap-2 rounded-lg px-1.5 py-1 text-left transition ${
-              onSelectCategory ? "hover:bg-slate-800/50 active:scale-[0.98] cursor-pointer" : "cursor-default"
+            className={`w-full flex items-center justify-between text-xs gap-2 rounded-xl px-2 py-1.5 text-left transition ${
+              onSelectCategory ? "hover:bg-surface-2 active:scale-[0.98] cursor-pointer" : "cursor-default"
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
@@ -167,11 +171,11 @@ export function CategoryDonutChart({
                 className="h-2.5 w-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: s.color }}
               />
-              <span className="text-slate-300 truncate">{s.name}</span>
+              <span className="text-ink-2 font-medium truncate">{s.name}</span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-slate-400 font-mono">{s.percent}%</span>
-              <span className="text-white font-medium tabular-nums">
+              <span className="text-ink-3 font-mono tabular-nums">{s.percent}%</span>
+              <span className="text-ink font-bold tabular-nums">
                 {formatCurrency(s.amount, currency, true)}
               </span>
             </div>
@@ -180,4 +184,4 @@ export function CategoryDonutChart({
       </div>
     </div>
   );
-}
+});

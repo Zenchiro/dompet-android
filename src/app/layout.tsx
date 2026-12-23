@@ -1,17 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Nunito } from "next/font/google";
 import "./globals.css";
 import { FinanceProvider } from "@/components/finance-provider";
 import { NativeBridge } from "@/components/native-bridge";
+import { ParallaxStackProvider } from "@/components/parallax-screen";
+import {
+  DEFAULT_THEME_ACCENT,
+  DEFAULT_THEME_MODE,
+  THEME_ACCENT_STORAGE_KEY,
+  THEME_MODE_STORAGE_KEY,
+} from "@/lib/theme";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const nunito = Nunito({
+  variable: "--font-nunito",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -24,11 +27,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090d16",
+  themeColor: "#F3F4F3",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
 };
+
+const THEME_BOOT_SCRIPT = `(function(){try{var m=localStorage.getItem('${THEME_MODE_STORAGE_KEY}');var a=localStorage.getItem('${THEME_ACCENT_STORAGE_KEY}');var el=document.documentElement;if(m==='light'||m==='dark'||m==='amoled'){el.setAttribute('data-mode',m);el.style.colorScheme=m==='light'?'light':'dark';}if(a==='lilac'||a==='sage'||a==='peach'||a==='sky'||a==='rose'){el.setAttribute('data-accent',a);}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -38,12 +43,20 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      data-mode={DEFAULT_THEME_MODE}
+      data-accent={DEFAULT_THEME_ACCENT}
+      suppressHydrationWarning
+      className={`${nunito.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#090d16] text-slate-100 font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
+      <body className="min-h-full bg-canvas text-ink font-sans selection:bg-accent-soft selection:text-accent-ink">
         <FinanceProvider>
-          <NativeBridge />
-          {children}
+          <ParallaxStackProvider>
+            <NativeBridge />
+            {children}
+          </ParallaxStackProvider>
         </FinanceProvider>
       </body>
     </html>

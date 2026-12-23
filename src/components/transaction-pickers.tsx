@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Delete, Plus, X } from "lucide-react";
 import { getCurrencyMeta } from "@/lib/currency";
+import { CategoryIcon } from "@/lib/category-icons";
 import type { CategoryType, CurrencyCode } from "@/lib/types";
 
 const MONTHS_SHORT = [
@@ -69,19 +70,19 @@ export function DatePickerSheet({
   return (
     <div className="space-y-4 animate-panel">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-white">Select Date</span>
+        <span className="text-sm font-bold text-ink">Select Date</span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onSelect(todayStr)}
-            className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 uppercase tracking-wide cursor-pointer"
+            className="text-xs font-bold text-accent-ink hover:opacity-80 uppercase tracking-wide cursor-pointer"
           >
             Today
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="rounded-xl p-1 text-ink-3 hover:text-ink hover:bg-surface-2 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -93,18 +94,18 @@ export function DatePickerSheet({
           type="button"
           onClick={() => shiftMonth(-1)}
           aria-label="Previous month"
-          className="rounded-xl p-2 text-slate-300 hover:text-white hover:bg-slate-800 active:scale-95 transition cursor-pointer"
+          className="rounded-xl p-2 text-ink-2 hover:text-ink hover:bg-surface-2 active:scale-95 transition cursor-pointer"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <span className="text-sm font-bold text-white">
+        <span className="text-sm font-extrabold text-ink">
           {MONTHS_SHORT[viewMonth]} {viewYear}
         </span>
         <button
           type="button"
           onClick={() => shiftMonth(1)}
           aria-label="Next month"
-          className="rounded-xl p-2 text-slate-300 hover:text-white hover:bg-slate-800 active:scale-95 transition cursor-pointer"
+          className="rounded-xl p-2 text-ink-2 hover:text-ink hover:bg-surface-2 active:scale-95 transition cursor-pointer"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -112,7 +113,7 @@ export function DatePickerSheet({
 
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((w) => (
-          <span key={w} className="text-[11px] font-medium text-slate-500 py-1">
+          <span key={w} className="text-[11px] font-semibold text-ink-3 py-1">
             {w}
           </span>
         ))}
@@ -129,10 +130,10 @@ export function DatePickerSheet({
               onClick={() => onSelect(c.dateStr)}
               className={`rounded-xl py-2 text-xs font-semibold tabular-nums transition active:scale-95 cursor-pointer ${
                 isSelected
-                  ? "bg-emerald-500 text-slate-950 font-bold"
+                  ? "bg-accent text-accent-fg font-bold"
                   : isToday
-                  ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-300"
-                  : "text-slate-200 hover:bg-slate-800"
+                  ? "bg-accent-soft border border-accent-border text-accent-ink"
+                  : "text-ink hover:bg-surface-2"
               }`}
             >
               {c.day}
@@ -148,6 +149,7 @@ export interface PickerOption {
   id: string;
   label: string;
   color: string;
+  icon?: string;
   sublabel?: string;
 }
 
@@ -188,13 +190,13 @@ export function OptionPickerSheet({
   return (
     <div className="space-y-3 animate-panel">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-white">{title}</span>
+        <span className="text-sm font-bold text-ink">{title}</span>
         <div className="flex items-center gap-2">
           {allowCreateCategory && onCreateCategory && (
             <button
               type="button"
               onClick={() => setNewOpen((v) => !v)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-accent-ink hover:opacity-80 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               New
@@ -203,7 +205,7 @@ export function OptionPickerSheet({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="rounded-xl p-1 text-ink-3 hover:text-ink hover:bg-surface-2 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -217,12 +219,12 @@ export function OptionPickerSheet({
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="New category name..."
-            className="flex-1 rounded-xl bg-[#090d16] border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+            className="flex-1 rounded-2xl bg-surface-2 border border-line px-3 py-2 text-xs text-ink placeholder:text-ink-3 focus:outline-none focus:border-accent"
           />
           <button
             type="submit"
             disabled={creating}
-            className="rounded-xl bg-emerald-500 text-slate-950 font-semibold px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
+            className="rounded-2xl bg-accent hover:bg-accent-hover text-accent-fg font-bold px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
           >
             {creating ? "..." : "Add"}
           </button>
@@ -237,20 +239,28 @@ export function OptionPickerSheet({
               key={opt.id}
               type="button"
               onClick={() => onSelect(opt.id)}
-              className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left border transition active:scale-95 cursor-pointer ${
+              className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left border transition active:scale-95 cursor-pointer ${
                 active
-                  ? "bg-emerald-500/20 border-emerald-500/45 text-white"
-                  : "bg-[#090d16] border-slate-800/90 text-slate-200 hover:border-slate-700"
+                  ? "bg-accent-soft border-accent-border text-ink"
+                  : "bg-surface-2 border-line/70 text-ink hover:border-line-strong"
               }`}
             >
-              <span
-                className="h-2.5 w-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: opt.color }}
-              />
+              {opt.icon ? (
+                <CategoryIcon
+                  name={opt.icon}
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: opt.color }}
+                />
+              ) : (
+                <span
+                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: opt.color }}
+                />
+              )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold truncate">{opt.label}</p>
+                <p className="text-xs font-bold truncate">{opt.label}</p>
                 {opt.sublabel && (
-                  <p className="text-[10px] text-slate-400 font-mono truncate">
+                  <p className="text-[10px] text-ink-2 font-mono tabular-nums truncate">
                     {opt.sublabel}
                   </p>
                 )}
@@ -332,13 +342,13 @@ export function AmountKeypadSheet({
   return (
     <div className="space-y-2.5 animate-panel">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-white">
+        <span className="text-sm font-bold text-ink">
           Amount ({meta.code})
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+          className="rounded-xl p-1 text-ink-3 hover:text-ink hover:bg-surface-2 cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -350,9 +360,9 @@ export function AmountKeypadSheet({
             key={k}
             type="button"
             onClick={() => pressKey(k)}
-            className="rounded-xl bg-[#090d16] hover:bg-slate-800 border border-slate-800/90 py-3 text-base font-semibold text-white flex items-center justify-center transition active:scale-95 cursor-pointer"
+            className="rounded-2xl bg-surface-2 hover:opacity-90 border border-line/70 py-3 text-base font-bold text-ink flex items-center justify-center transition active:scale-95 cursor-pointer"
           >
-            {k === "BACK" ? <Delete className="h-5 w-5 text-slate-300" /> : k}
+            {k === "BACK" ? <Delete className="h-5 w-5 text-ink-2" /> : k}
           </button>
         ))}
       </div>
@@ -361,14 +371,14 @@ export function AmountKeypadSheet({
         <button
           type="button"
           onClick={() => pressKey("C")}
-          className="rounded-xl bg-slate-800/80 hover:bg-slate-800 py-3 text-sm font-semibold text-slate-300 transition active:scale-95 cursor-pointer"
+          className="rounded-2xl bg-surface-2 hover:opacity-90 border border-line/70 py-3 text-sm font-bold text-ink-2 transition active:scale-95 cursor-pointer"
         >
           Clear
         </button>
         <button
           type="button"
           onClick={onDone}
-          className="col-span-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 py-3 text-sm font-semibold text-slate-950 transition active:scale-95 cursor-pointer"
+          className="col-span-2 rounded-2xl bg-accent hover:bg-accent-hover py-3 text-sm font-bold text-accent-fg transition active:scale-95 cursor-pointer"
         >
           Done
         </button>

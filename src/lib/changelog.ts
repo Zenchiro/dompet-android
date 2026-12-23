@@ -5,9 +5,33 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const APP_VERSION = "2.0.0";
+export const APP_VERSION = "2.1.1";
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "2.1.1",
+    date: "2026-12-23",
+    title: "Pastel Themes, Payday Cycle, Custom Icons & Native Animations",
+    changes: [
+      "Added 2-axis pastel theme system (Light, Dark, AMOLED × 5 accents) with offline Nunito font and Android 15+ system bar sync",
+      "Added global Monthly Start Day (payday billing cycle) synced across Dashboard, Ledger, and Budgets, plus Net Worth privacy toggle",
+      "Added 36 custom category icons, Investment wallet type, Sub Currencies rate manager, and smart Note recommendations",
+      "Upgraded navigation to swipeable 4-tab pager, gliding pastel bottom bar pill, calm parallax slide-overs, spring bottom-sheet modals, and smooth drag-to-reorder wallets",
+      "Optimized rendering with isolated UI preferences context, cached formatters, deferred search, and memoized GPU charts",
+    ],
+  },
+  {
+    version: "2.1.0",
+    date: "2026-12-09",
+    title: "Data Integrity, Default & Cap Budgets, Wallet Order & Multi-Currency",
+    changes: [
+      "Added balance adjustment tracking (exclude_from_stats) so wallet reconciliations & CSV adjustments do not inflate Income/Expense totals",
+      "Made wallet deletion transfer-safe by preserving transfer effects on surviving wallets",
+      "Added currency-aware rounded aggregation (sumMoney) across Dashboard, Ledger, Wallets, and Budgets",
+      "Added recurring default monthly budgets ('default' template + YYYY-MM overrides) and an optional Overall Monthly Cap",
+      "Added custom wallet ordering (order_seq) and optional foreign-currency wallets with manual primary-currency conversion",
+    ],
+  },
   {
     version: "2.0.0",
     date: "2026-12-09",

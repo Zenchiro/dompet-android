@@ -11,12 +11,20 @@ import type {
   WalletRecord,
   WalletType,
 } from "./types.ts";
+import { DEFAULT_BUDGET_MONTH, TOTAL_BUDGET_CATEGORY_ID } from "./types.ts";
 import { computeTransactionDeltas, roundMoney } from "./finance-math.ts";
+import { normalizeMonthStartDay } from "./billing-cycle.ts";
+import {
+  DEFAULT_THEME_ACCENT,
+  DEFAULT_THEME_MODE,
+  isThemeAccent,
+  isThemeMode,
+} from "./theme.ts";
 
 export const BACKUP_FORMAT = 2;
 
 const CURRENCY_CODES: CurrencyCode[] = ["IDR", "USD", "EUR", "SGD", "MYR", "GBP", "JPY", "AUD"];
-const WALLET_TYPES: WalletType[] = ["cash", "bank", "ewallet", "credit"];
+const WALLET_TYPES: WalletType[] = ["cash", "bank", "ewallet", "credit", "investment"];
 const TX_TYPES: TransactionType[] = ["income", "expense", "transfer"];
 
 export function generateId(prefix: string): string {
@@ -117,6 +125,14 @@ export function parseBackup(jsonText: string, now: string = new Date().toISOStri
   const currency: CurrencyCode = CURRENCY_CODES.includes(settingsSrc.currency as CurrencyCode)
     ? (settingsSrc.currency as CurrencyCode)
     : "IDR";
+  const subCurrencies: Partial<Record<CurrencyCode, number>> = {};
+  if (isRecord(settingsSrc.sub_currencies)) {
+    for (const [k, v] of Object.entries(settingsSrc.sub_currencies)) {
+      if (CURRENCY_CODES.includes(k as CurrencyCode) && k !== currency && Number.isFinite(Number(v)) && Number(v) > 0) {
+        subCurrencies[k as CurrencyCode] = roundMoney(Number(v), currency);
+      }
+    }
+  }
 
   const categories: Category[] = (raw.categories as unknown[])
     .filter(isRecord)
@@ -149,6 +165,13 @@ export function parseBackup(jsonText: string, now: string = new Date().toISOStri
       const type = t.type as TransactionType;
       const toWallet = str(t.to_wallet_id);
       const cat = str(t.category_id);
+      const nativeCur = CURRENCY_CODES.includes(t.native_currency as CurrencyCode)
+        ? (t.native_currency as CurrencyCode)
+        : undefined;
+      const nativeAmt =
+        nativeCur && Number.isFinite(Number(t.native_amount)) && Number(t.native_amount) > 0
+          ? roundMoney(Number(t.native_amount), nativeCur)
+          : undefined;
       return {
         id: str(t.id),
         type,
@@ -158,6 +181,10 @@ export function parseBackup(jsonText: string, now: string = new Date().toISOStri
         category_id: type !== "transfer" && categoryIds.has(cat) ? cat : null,
         note: str(t.note),
         date: str(t.date).slice(0, 10),
+        ...(t.exclude_from_stats === true ? { exclude_from_stats: true } : {}),
+        ...(nativeAmt !== undefined && nativeCur
+          ? { native_amount: nativeAmt, native_currency: nativeCur }
+          : {}),
         created_at: str(t.created_at, now),
         updated_at: str(t.updated_at, str(t.created_at, now)),
       };
@@ -173,15 +200,30 @@ export function parseBackup(jsonText: string, now: string = new Date().toISOStri
     const opening = legacy
       ? Number(w.balance ?? 0) - (deltas.get(id) ?? 0)
       : Number(w.opening_balance ?? 0);
+    const walletCurrency = CURRENCY_CODES.includes(w.currency as CurrencyCode)
+      ? (w.currency as CurrencyCode)
+      : undefined;
+    const orderSeq =
+      typeof w.order_seq === "number" && Number.isFinite(w.order_seq) ? w.order_seq : undefined;
+    const nativeOpening =
+      walletCurrency &&
+      walletCurrency !== currency &&
+      typeof w.native_opening_balance === "number" &&
+      Number.isFinite(w.native_opening_balance)
+        ? roundMoney(w.native_opening_balance, walletCurrency)
+        : undefined;
     return {
       id,
       name: str(w.name),
       type,
       opening_balance: roundMoney(opening, currency),
+      ...(nativeOpening !== undefined ? { native_opening_balance: nativeOpening } : {}),
       color: str(w.color, "#10b981"),
       icon: str(w.icon, type),
       is_archived: w.is_archived === true,
       include_in_net_worth: w.include_in_net_worth !== false,
+      ...(orderSeq !== undefined ? { order_seq: orderSeq } : {}),
+      ...(walletCurrency ? { currency: walletCurrency } : {}),
       created_at: str(w.created_at, now),
       updated_at: str(w.updated_at, str(w.created_at, now)),
     };
@@ -190,7 +232,13 @@ export function parseBackup(jsonText: string, now: string = new Date().toISOStri
   const seenBudgetKeys = new Set<string>();
   const budgets: Budget[] = (Array.isArray(raw.budgets) ? (raw.budgets as unknown[]) : [])
     .filter(isRecord)
-    .filter((b) => str(b.id) && categoryIds.has(str(b.category_id)) && /^\d{4}-\d{2}$/.test(str(b.month)) && Number(b.amount) > 0)
+    .filter(
+      (b) =>
+        str(b.id) &&
+        (str(b.category_id) === TOTAL_BUDGET_CATEGORY_ID || categoryIds.has(str(b.category_id))) &&
+        (str(b.month) === DEFAULT_BUDGET_MONTH || /^\d{4}-\d{2}$/.test(str(b.month))) &&
+        Number(b.amount) > 0
+    )
     .filter((b) => {
       const key = `${str(b.category_id)}|${str(b.month)}`;
       if (seenBudgetKeys.has(key)) return false;
@@ -206,5 +254,35 @@ export function parseBackup(jsonText: string, now: string = new Date().toISOStri
       updated_at: str(b.updated_at, str(b.created_at, now)),
     }));
 
-  return { settings: { currency }, wallets, categories, transactions, budgets };
+  const monthStartDay =
+    typeof settingsSrc.month_start_day === "number"
+      ? normalizeMonthStartDay(settingsSrc.month_start_day)
+      : undefined;
+  const hideNetWorth =
+    typeof settingsSrc.hide_net_worth === "boolean"
+      ? settingsSrc.hide_net_worth
+      : undefined;
+  const themeMode = isThemeMode(settingsSrc.theme_mode)
+    ? settingsSrc.theme_mode
+    : undefined;
+  const themeAccent = isThemeAccent(settingsSrc.theme_accent)
+    ? settingsSrc.theme_accent
+    : undefined;
+
+  return {
+    settings: {
+      currency,
+      ...(Object.keys(subCurrencies).length > 0 ? { sub_currencies: subCurrencies } : {}),
+      ...(monthStartDay && monthStartDay !== 1 ? { month_start_day: monthStartDay } : {}),
+      ...(hideNetWorth ? { hide_net_worth: true } : {}),
+      ...(themeMode && themeMode !== DEFAULT_THEME_MODE ? { theme_mode: themeMode } : {}),
+      ...(themeAccent && themeAccent !== DEFAULT_THEME_ACCENT
+        ? { theme_accent: themeAccent }
+        : {}),
+    },
+    wallets,
+    categories,
+    transactions,
+    budgets,
+  };
 }

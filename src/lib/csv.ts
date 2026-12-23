@@ -1,4 +1,14 @@
-import type { Category, Transaction, TransactionType, WalletRecord } from "./types.ts";
+import { generateId } from "./backup.ts";
+import { roundMoney } from "./finance-math.ts";
+import type {
+  Category,
+  CategoryType,
+  CurrencyCode,
+  Transaction,
+  TransactionType,
+  WalletRecord,
+  WalletType,
+} from "./types.ts";
 
 function escapeCsvCell(value: string): string {
   if (/[",\n\r]/.test(value)) {
@@ -113,4 +123,174 @@ export function parseTransactionsCsv(csvText: string): ParsedCsvRow[] {
   }
 
   return results;
+}
+
+const WALLET_PALETTE = [
+  "#10b981",
+  "#3b82f6",
+  "#06b6d4",
+  "#a855f7",
+  "#f97316",
+  "#ec4899",
+];
+
+export function inferWalletType(name: string): WalletType {
+  const lower = name.toLowerCase();
+  if (lower.includes("cash")) return "cash";
+  if (
+    lower.includes("gopay") ||
+    lower.includes("dana") ||
+    lower.includes("shopee") ||
+    lower.includes("paypal") ||
+    lower.includes("e-money") ||
+    lower.includes("ovo")
+  ) {
+    return "ewallet";
+  }
+  if (lower.includes("card")) return "credit";
+  if (
+    lower.includes("invest") ||
+    lower.includes("saham") ||
+    lower.includes("bibit") ||
+    lower.includes("reksa") ||
+    lower.includes("crypto") ||
+    lower.includes("stock") ||
+    lower.includes("gold") ||
+    lower.includes("emas")
+  ) {
+    return "investment";
+  }
+  return "bank";
+}
+
+export interface CsvImportBatchResult {
+  newWallets: WalletRecord[];
+  newCategories: Category[];
+  newTransactions: Transaction[];
+}
+
+export function buildCsvImportBatch(params: {
+  rows: ParsedCsvRow[];
+  existingWallets: WalletRecord[];
+  existingCategories: Category[];
+  currency: CurrencyCode;
+  iso?: string;
+  resolveCategoryIcon?: (name: string, type: CategoryType) => string;
+}): CsvImportBatchResult {
+  const {
+    rows,
+    existingWallets,
+    existingCategories,
+    currency,
+    iso = new Date().toISOString(),
+    resolveCategoryIcon,
+  } = params;
+
+  const walletByName = new Map(
+    existingWallets.map((w) => [w.name.trim().toLowerCase(), w.id])
+  );
+  const catByKey = new Map(
+    existingCategories.map((c) => [`${c.type}:${c.name.trim().toLowerCase()}`, c.id])
+  );
+
+  const missingWalletNames: string[] = [];
+  for (const r of rows) {
+    if (r.walletName) {
+      const k = r.walletName.trim().toLowerCase();
+      if (!walletByName.has(k) && !missingWalletNames.some((n) => n.toLowerCase() === k)) {
+        missingWalletNames.push(r.walletName.trim());
+      }
+    }
+    if (r.type === "transfer" && r.toWalletName) {
+      const k = r.toWalletName.trim().toLowerCase();
+      if (!walletByName.has(k) && !missingWalletNames.some((n) => n.toLowerCase() === k)) {
+        missingWalletNames.push(r.toWalletName.trim());
+      }
+    }
+  }
+
+  const missingCategories: Array<{ name: string; type: CategoryType }> = [];
+  for (const r of rows) {
+    if (r.type === "transfer" || !r.categoryName) continue;
+    const catType: CategoryType = r.type === "income" ? "income" : "expense";
+    const key = `${catType}:${r.categoryName.trim().toLowerCase()}`;
+    if (
+      !catByKey.has(key) &&
+      !missingCategories.some((c) => `${c.type}:${c.name.toLowerCase()}` === key)
+    ) {
+      missingCategories.push({ name: r.categoryName.trim(), type: catType });
+    }
+  }
+
+  const newWallets: WalletRecord[] = missingWalletNames.map((name, idx) => {
+    const id = generateId("w");
+    const wType = inferWalletType(name);
+    walletByName.set(name.toLowerCase(), id);
+    return {
+      id,
+      name,
+      type: wType,
+      opening_balance: 0,
+      color: WALLET_PALETTE[(existingWallets.length + idx) % WALLET_PALETTE.length],
+      icon: wType,
+      is_archived: false,
+      include_in_net_worth: true,
+      created_at: iso,
+      updated_at: iso,
+    };
+  });
+
+  const newCategories: Category[] = missingCategories.map((c) => {
+    const id = generateId("c");
+    catByKey.set(`${c.type}:${c.name.toLowerCase()}`, id);
+    return {
+      id,
+      name: c.name,
+      type: c.type,
+      color: c.type === "income" ? "#10b981" : "#f97316",
+      icon: resolveCategoryIcon ? resolveCategoryIcon(c.name, c.type) : "tag",
+      created_at: iso,
+      updated_at: iso,
+    };
+  });
+
+  const allWallets = [...existingWallets, ...newWallets];
+  const fallbackWalletId = allWallets[0]?.id;
+  if (!fallbackWalletId) {
+    throw new Error("Could not determine a wallet for imported transactions.");
+  }
+
+  const newTransactions: Transaction[] = rows.map((row) => {
+    const walletId =
+      walletByName.get(row.walletName.trim().toLowerCase()) ?? fallbackWalletId;
+    const toWalletId =
+      row.type === "transfer" && row.toWalletName
+        ? walletByName.get(row.toWalletName.trim().toLowerCase()) ?? null
+        : null;
+    const catType: CategoryType = row.type === "income" ? "income" : "expense";
+    const categoryId =
+      row.type !== "transfer" && row.categoryName
+        ? catByKey.get(`${catType}:${row.categoryName.trim().toLowerCase()}`) ?? null
+        : null;
+
+    const isAdjustment =
+      row.type !== "transfer" &&
+      row.categoryName.trim().toLowerCase() === "balance adjustment";
+
+    return {
+      id: generateId("t"),
+      type: row.type,
+      amount: roundMoney(row.amount, currency),
+      wallet_id: walletId,
+      to_wallet_id: toWalletId,
+      category_id: categoryId,
+      note: row.note,
+      date: row.date,
+      ...(isAdjustment ? { exclude_from_stats: true } : {}),
+      created_at: iso,
+      updated_at: iso,
+    };
+  });
+
+  return { newWallets, newCategories, newTransactions };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,15 +12,14 @@ import {
   Settings,
   Wallet,
 } from "lucide-react";
-import { useFinance } from "./finance-provider";
 import { TransactionModal } from "./transaction-modal";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: Home },
-  { href: "/transactions", label: "Ledger", icon: ArrowLeftRight },
-  { href: "/wallets", label: "Wallets", icon: Wallet },
-  { href: "/budgets", label: "Budgets", icon: PieChart },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/transactions/", label: "Ledger", icon: ArrowLeftRight },
+  { href: "/wallets/", label: "Wallets", icon: Wallet },
+  { href: "/budgets/", label: "Budgets", icon: PieChart },
+  { href: "/settings/", label: "Settings", icon: Settings },
 ];
 
 const MOBILE_NAV_ITEMS = NAV_ITEMS.slice(0, 4);
@@ -29,22 +28,25 @@ export function AppShell({
   children,
   onFabClick,
   fabLabel = "Add transaction",
+  fabIcon,
 }: {
   children: React.ReactNode;
   onFabClick?: () => void;
   fabLabel?: string;
+  fabIcon?: React.ReactNode;
 }) {
   const rawPathname = usePathname();
-  const pathname = rawPathname && rawPathname.length > 1 ? rawPathname.replace(/\/+$/, "") : rawPathname || "/";
-  const {
-    quickAddOpen,
-    setQuickAddOpen,
-  } = useFinance();
+  const pathname =
+    rawPathname && rawPathname.length > 1
+      ? rawPathname.replace(/\/+$/, "")
+      : rawPathname || "/";
+
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col md:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#0c121e] border-r border-slate-800/80 p-4 justify-between">
+      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-surface-nav border-r border-line p-4 justify-between">
         <div className="space-y-6">
           <div className="flex items-center justify-between px-2 pt-1">
             <Link href="/" className="flex items-center gap-2.5">
@@ -53,13 +55,13 @@ export function AppShell({
                 alt="Dompet"
                 width={36}
                 height={36}
-                className="h-9 w-9 rounded-xl object-cover"
+                className="h-9 w-9 rounded-2xl object-cover"
               />
               <div>
-                <span className="text-base font-bold tracking-tight text-white block leading-none">
+                <span className="text-base font-bold tracking-tight text-ink block leading-none">
                   Dompet
                 </span>
-                <span className="text-[11px] text-slate-500">Personal Finance</span>
+                <span className="text-[11px] text-ink-3">Personal Finance</span>
               </div>
             </Link>
           </div>
@@ -67,7 +69,7 @@ export function AppShell({
           <button
             type="button"
             onClick={() => setQuickAddOpen(true)}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2.5 px-4 text-sm transition shadow-lg shadow-emerald-500/10 cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-accent hover:bg-accent-hover text-accent-fg font-bold py-2.5 px-4 text-sm transition accent-shadow cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             Quick Add
@@ -75,19 +77,21 @@ export function AppShell({
 
           <nav className="space-y-1">
             {NAV_ITEMS.map((item) => {
-              const active = pathname === item.href;
+              const normalizedHref =
+                item.href.length > 1 ? item.href.replace(/\/+$/, "") : item.href;
+              const active = pathname === normalizedHref;
               const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? "bg-emerald-500/12 text-white border border-emerald-500/25 shadow-sm"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 border border-transparent"
+                      ? "bg-accent-soft text-accent-ink border border-accent-border"
+                      : "text-ink-2 hover:text-ink hover:bg-surface-2 border border-transparent"
                   }`}
                 >
-                  <Icon className={`h-4 w-4 ${active ? "text-emerald-400" : ""}`} />
+                  <Icon className={`h-4 w-4 ${active ? "text-accent-ink" : ""}`} />
                   {item.label}
                 </Link>
               );
@@ -95,13 +99,13 @@ export function AppShell({
           </nav>
         </div>
 
-        <div className="space-y-3 border-t border-slate-800/80 pt-4">
-          <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-[#090d16] border border-slate-800/80">
+        <div className="space-y-3 border-t border-line pt-4">
+          <div className="flex items-center justify-between px-3 py-2 rounded-2xl bg-surface-2 border border-line">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-200 truncate">
+              <p className="text-xs font-semibold text-ink truncate">
                 Personal Account
               </p>
-              <p className="text-[11px] text-slate-500 truncate">
+              <p className="text-[11px] text-ink-3 truncate">
                 Local device
               </p>
             </div>
@@ -109,74 +113,51 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Mobile Header (Dashboard only) */}
-      {pathname === "/" && (
-        <header className="md:hidden sticky top-0 z-30 flex items-center justify-between bg-[#090d16]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
-          <Link href="/" className="flex items-center gap-2">
-            <Image
-              src="/logo.png"
-              alt="Dompet"
-              width={32}
-              height={32}
-              className="h-8 w-8 rounded-xl object-cover"
-            />
-            <span className="font-bold text-white tracking-tight">Dompet</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/settings"
-              aria-label="Settings"
-              title="Settings"
-              className="rounded-xl p-2 bg-[#0f1624] border border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800 transition"
-            >
-              <Settings className="h-4 w-4" />
-            </Link>
-          </div>
-        </header>
-      )}
-
       {/* Main Content */}
-      <main className="flex-1 md:pl-64 pb-20 md:pb-10">
-        <div key={pathname} className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 animate-page">
-          {children}
-        </div>
+      <main className="flex-1 md:pl-64 pb-28 md:pb-10">
+        <div className="max-w-6xl mx-auto px-5 py-4 sm:p-6 lg:p-8">{children}</div>
       </main>
 
-      {/* Mobile Bottom Nav (4 icon-only tabs, full-width hit targets) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0c121e]/95 backdrop-blur-xl border-t border-slate-800/80 px-1 pt-1 pb-[calc(0.35rem+env(safe-area-inset-bottom))] grid grid-cols-4">
-        {MOBILE_NAV_ITEMS.map((item) => {
-          const active = pathname === item.href;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-label={item.label}
-              title={item.label}
-              className={`w-full py-3 flex items-center justify-center rounded-xl transition active:scale-95 ${
-                active
-                  ? "text-emerald-400 bg-emerald-500/10"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-            </Link>
-          );
-        })}
-      </nav>
+      {/* Mobile Floating Pill Bottom Nav */}
+      <div className="md:hidden fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 px-5 pointer-events-none flex justify-center">
+        <nav className="pointer-events-auto w-full max-w-md rounded-full bg-surface-nav border border-line/80 nav-shadow px-2 py-1 grid grid-cols-4">
+          {MOBILE_NAV_ITEMS.map((item) => {
+            const normalizedHref =
+              item.href.length > 1 ? item.href.replace(/\/+$/, "") : item.href;
+            const active = pathname === normalizedHref;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-label={item.label}
+                title={item.label}
+                className={`w-full py-3 flex items-center justify-center transition-colors active:scale-95 ${
+                  active
+                    ? "text-accent-ink"
+                    : "text-ink-3 hover:text-ink-2"
+                }`}
+              >
+                <Icon
+                  className={`h-6 w-6 transition-transform duration-200 ${
+                    active ? "scale-[1.18] stroke-[2.25]" : "scale-100"
+                  }`}
+                />
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
 
-      {/* Floating Action Button on main finance tabs */}
-      {(pathname === "/" ||
-        pathname === "/transactions" ||
-        pathname === "/wallets" ||
-        pathname === "/budgets") && (
+      {/* Floating Action Button (when explicitly provided on sub-pages) */}
+      {onFabClick && (
         <button
           type="button"
-          onClick={() => (onFabClick ? onFabClick() : setQuickAddOpen(true))}
+          onClick={onFabClick}
           aria-label={fabLabel}
-          className="fixed right-5 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8 z-40 h-14 w-14 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 shadow-xl shadow-emerald-500/25 flex items-center justify-center transition cursor-pointer"
+          className="fixed right-5 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8 z-40 h-14 w-14 rounded-full bg-accent hover:bg-accent-hover active:scale-95 text-accent-fg accent-shadow flex items-center justify-center transition cursor-pointer"
         >
-          <Plus className="h-6 w-6 stroke-[2.5]" />
+          {fabIcon ?? <Plus className="h-6 w-6 stroke-[2.5]" />}
         </button>
       )}
 

@@ -18,11 +18,21 @@
 - [x] Fix Android status bar inset overlap by removing `viewportFit: "cover"` and setting `android:windowBackground` in `styles.xml`
 - [x] Clean up PWA/web leftovers (`favicon.ico`, `logo.svg`, `allowedDevOrigins`, `next start`, `@capacitor/assets`, landscape splash drawables, build caches)
 - [x] Update documentation (`DECISIONS.md`, `README.md`, `CHANGELOG.md`, `src/lib/changelog.ts`, `AGENTS.md`, `REQUIREMENTS.md`, `TODO.md`)
+- [x] Implement `v2.1.0` Decision Backlog rework (`1.1` balance adjustments, `1.2` transfer-safe delete, `1.3` `sumMoney`, `2.1` default budgets, `2.2` overall monthly cap, `3.1` wallet `order_seq`, `4.2` manual foreign-currency wallets)
 
-## Remaining
-- [ ] Test APK on phone (offline usage, export share to Drive, JSON restore, CSV import, hardware back button, status bar spacing)
+## UI / UX Improvements (From v2.1.0 Testing)
+- [x] **Wallet Reorder UI:** Hold-to-shake drag reorder on Wallets page (`✓` Done FAB + `"Hold a wallet to reorder"` hint)
+- [x] **Foreign-Currency & Sub Currency UX Redo:**
+  - Show the selected wallet currency's symbol (e.g., `$`) automatically in the Wallet add/edit balance box and display foreign wallet balances natively (`$25.00`) with primary-currency equivalent (`≈ Rp 400.000`)
+  - Added **Sub Currency** setting under **Primary Currency** (`/settings/sub-currencies`) with `+` button, auto-detected foreign currencies, `{foreign} 1 = {main} {nominal}` cards, and built-in `AmountKeypadSheet` numpad rate editor
+  - Transaction modal enters foreign currency on the keypad and auto-fills primary-currency equivalent (editable)
+
+## Next Milestone (SQLite 3 Migration)
+- [ ] Migrate `src/lib/db.ts` from Dexie/IndexedDB to SQLite 3 (`@capacitor-community/sqlite` + browser dev shim) and add direct `.mmbak` import (`1.5`)
+- [ ] Rebuild & test signed APK (`npm.cmd run apk:release`) on phone
 
 ## Future Enhancements (Post-v2.0.0)
+- [ ] In-app update check via GitHub Releases (`Zenchiro/dompet-android` `/releases/latest` in Settings → About Dompet, with APK download/install flow)
 - [ ] Optional automatic daily local backup (`Documents/Dompet/auto/`, keeping last 7)
 - [ ] Optional password-encrypted JSON backups
 - [ ] Google Play Store AAB build (`gradlew.bat bundleRelease`)

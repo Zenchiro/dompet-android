@@ -67,6 +67,24 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyMeta> = {
   },
 };
 
+const formatterCache = new Map<string, Intl.NumberFormat>();
+
+function getFormatter(meta: CurrencyMeta, compact: boolean): Intl.NumberFormat {
+  const key = `${meta.code}:${compact ? 1 : 0}`;
+  let formatter = formatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(meta.locale, {
+      style: "currency",
+      currency: meta.code,
+      maximumFractionDigits: compact ? 1 : meta.decimals,
+      minimumFractionDigits: compact ? 0 : meta.decimals,
+      notation: compact ? "compact" : "standard",
+    });
+    formatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 export function formatCurrency(
   amount: number,
   currency: CurrencyCode = "IDR",
@@ -74,13 +92,7 @@ export function formatCurrency(
 ): string {
   const meta = CURRENCIES[currency] ?? CURRENCIES.IDR;
   try {
-    return new Intl.NumberFormat(meta.locale, {
-      style: "currency",
-      currency: meta.code,
-      maximumFractionDigits: compact ? 1 : meta.decimals,
-      minimumFractionDigits: compact ? 0 : meta.decimals,
-      notation: compact ? "compact" : "standard",
-    }).format(amount);
+    return getFormatter(meta, compact).format(amount);
   } catch {
     return `${meta.symbol} ${amount.toLocaleString()}`;
   }

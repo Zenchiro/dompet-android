@@ -2,6 +2,29 @@
 
 All notable changes to **Dompet** are documented in this file.
 
+## [Unreleased]
+- Codebase maintainability & SQLite 3 prep: extracted pure CSV batch import into `src/lib/csv.ts`, safety snapshot persistence into `src/lib/snapshot-service.ts`, and modal forms into `WalletFormModal` & `BudgetFormModal`.
+
+## [2.1.1] - 2026-12-23
+### Added
+- **2-Axis Modular Pastel Theme System:** 3 base modes (Light, Dark, AMOLED) × 5 pastel accents (Lilac, Sage, Peach, Sky, Rose), offline-bundled `Nunito` typography, and Android 15+ native status/navigation bar sync.
+- **Global Payday Billing Cycle:** Configurable Monthly Start Day (`1–28` or Last Day of Month) synced across Dashboard, Ledger, and Budgets, plus a Dashboard Net Worth privacy toggle.
+- **Custom Category Icons & Investment Wallets:** 36 curated Lucide icons for categories (with automatic defaults) and a new **Investment** wallet type.
+- **Transaction Note Recommendations:** Instant prefix/substring note suggestions from past transactions while typing in the Transaction modal.
+- **Sub Currencies Management:** Dedicated Sub Currencies screen under Settings with built-in numpad exchange rate editing and auto-detection of foreign-currency wallets.
+
+### Improved
+- **Swipeable Tabs & Native Animations:** Finger-tracking 4-tab `MainTabsPager`, floating capsule bottom bar with gliding pastel pill + spring icon pop, calmer `ParallaxScreen` slide-overs (`380ms`/`340ms`), spring bottom-sheet modals without backdrop blur, and hold-to-drag wallet reordering with smooth sibling animations.
+- **Rendering Performance:** Split `UiPreferencesContext` out of `FinanceContext`, cached `Intl.NumberFormat` and `Intl.DateTimeFormat`, deferred Ledger search filtering, memoized charts with GPU `scaleY` bars, and zero-re-render wallet dragging.
+
+## [2.1.0] - 2026-12-09
+### Improved
+- **Balance Adjustments (`exclude_from_stats`):** Editing a wallet's balance now creates a dated `"Balance Adjustment"` transaction (`Adj` badge) excluded from Dashboard/Ledger/Budget stats; CSV `"Balance Adjustment"` rows are flagged automatically.
+- **Transfer-Safe Wallet Deletion:** Deleting a wallet preserves transfers on surviving wallets as standalone `exclude_from_stats` entries so surviving balances never drift.
+- **Rounded Aggregations (`sumMoney`):** Dashboard, Ledger, Wallets, and Budgets now round sums to currency decimals.
+- **Default Monthly Budgets & Overall Cap:** Budgets support `"Apply to every month (default)"` templates with per-month overrides, plus an optional **Overall Monthly Cap** across all expense categories.
+- **Custom Wallet Order & Foreign-Currency Wallets:** Wallets support `order_seq` reordering and an optional wallet currency with a manual primary-currency equivalent box in the Transaction modal.
+
 ## [2.0.0] - 2026-12-09
 ### Changed (Breaking)
 - **Offline Android APK**: Converted Dompet into a standalone offline Android app (`com.dompet.app`) via Capacitor static export, keeping the exact same UI and UX.

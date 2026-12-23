@@ -4,7 +4,11 @@ import React, { useMemo, useState } from "react";
 import { Copy, Trash2, X } from "lucide-react";
 import { useFinance } from "./finance-provider";
 import { formatCurrency, getCurrencyMeta } from "@/lib/currency";
+import { roundMoney } from "@/lib/finance-math";
+import { suggestNotes } from "@/lib/note-suggestions";
+import { resolveCategoryIconKey } from "@/lib/category-icons";
 import { AnimatedModal } from "./animated-modal";
+import { ParallaxScreen } from "./parallax-screen";
 import {
   AmountKeypadSheet,
   DatePickerSheet,
@@ -32,11 +36,38 @@ function formatDisplayDate(dateStr: string): string {
 }
 
 export function TransactionModal({ open, onClose, editing }: TransactionModalProps) {
+  const [isMobile, setIsMobile] = useState(true);
+
+  React.useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    const id = requestAnimationFrame(() => {
+      setIsMobile(window.matchMedia("(max-width: 639px)").matches);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [open]);
+
+  if (isMobile) {
+    return (
+      <ParallaxScreen
+        open={open}
+        onClose={onClose}
+        className="!bg-surface flex flex-col px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] overflow-hidden"
+      >
+        <TransactionModalInner
+          key={editing?.id ?? "new"}
+          onClose={onClose}
+          editing={editing}
+        />
+      </ParallaxScreen>
+    );
+  }
+
   return (
     <AnimatedModal
       open={open}
       onClose={onClose}
-      panelClassName="w-full sm:max-w-md h-[100dvh] sm:h-[680px] flex flex-col rounded-none sm:rounded-2xl bg-[#0f1624] border-0 sm:border sm:border-slate-800 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl overflow-hidden"
+      swipeToDismiss={false}
+      panelClassName="w-full sm:max-w-md h-[100dvh] sm:h-[680px] flex flex-col rounded-none sm:rounded-3xl bg-surface border-0 sm:border sm:border-line px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl overflow-hidden"
     >
       <TransactionModalInner
         key={editing?.id ?? "new"}
@@ -55,8 +86,10 @@ function TransactionModalInner({
   editing?: Transaction | null;
 }) {
   const {
+    settings,
     wallets,
     categories,
+    transactions,
     currency,
     addTransaction,
     updateTransaction,
@@ -85,7 +118,11 @@ function TransactionModalInner({
     editing?.category_id ?? ""
   );
   const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
+  const [nativeAmount, setNativeAmount] = useState(
+    editing?.native_amount !== undefined ? String(editing.native_amount) : ""
+  );
   const [note, setNote] = useState(editing?.note ?? "");
+  const [noteFocused, setNoteFocused] = useState(false);
 
   // New transactions auto-open Account picker; Edit opens form directly
   const [activePicker, setActivePicker] = useState<ActivePicker>(
@@ -106,10 +143,37 @@ function TransactionModalInner({
     [categories, type]
   );
 
+  const noteSuggestions = useMemo(
+    () =>
+      suggestNotes(transactions, {
+        query: note,
+        type,
+        categoryId: type === "transfer" ? null : categoryId || null,
+      }),
+    [transactions, note, type, categoryId]
+  );
+
   const selectedWallet = activeWallets.find((w) => w.id === walletId);
   const selectedToWallet = activeWallets.find((w) => w.id === toWalletId);
   const selectedCategory = filteredCategories.find((c) => c.id === categoryId);
-  const currencyMeta = getCurrencyMeta(currency);
+  const foreignCurrency =
+    selectedWallet?.currency && selectedWallet.currency !== currency
+      ? selectedWallet.currency
+      : type === "transfer" && selectedToWallet?.currency && selectedToWallet.currency !== currency
+      ? selectedToWallet.currency
+      : undefined;
+  const activeRate = foreignCurrency ? settings.sub_currencies?.[foreignCurrency] ?? 1 : 1;
+  const currencyMeta = getCurrencyMeta(foreignCurrency ?? currency);
+
+  function handleForeignAmountChange(nextForeign: string) {
+    setNativeAmount(nextForeign);
+    const num = Number(nextForeign);
+    if (nextForeign && Number.isFinite(num) && num > 0) {
+      setAmount(String(roundMoney(num * activeRate, currency)));
+    } else {
+      setAmount("");
+    }
+  }
 
   function handleTypeChange(nextType: TransactionType) {
     setType(nextType);
@@ -179,6 +243,9 @@ function TransactionModalInner({
 
     setSaving(true);
     try {
+      const parsedNative = Number(nativeAmount);
+      const hasNative =
+        Boolean(foreignCurrency) && Number.isFinite(parsedNative) && parsedNative > 0;
       const payload = {
         type,
         amount: numAmount,
@@ -187,6 +254,9 @@ function TransactionModalInner({
         category_id: type === "transfer" ? null : categoryId || null,
         note: note.trim(),
         date,
+        ...(hasNative
+          ? { native_amount: parsedNative, native_currency: foreignCurrency }
+          : {}),
       };
       if (editing) {
         await updateTransaction(editing.id, payload);
@@ -251,17 +321,17 @@ function TransactionModalInner({
 
   const activeUnderline =
     type === "expense"
-      ? "border-rose-500"
+      ? "border-expense"
       : type === "income"
-      ? "border-emerald-500"
-      : "border-sky-500";
+      ? "border-income"
+      : "border-transfer";
 
   const activeFocusUnderline =
     type === "expense"
-      ? "focus-within:border-rose-500"
+      ? "focus-within:border-expense"
       : type === "income"
-      ? "focus-within:border-emerald-500"
-      : "focus-within:border-sky-500";
+      ? "focus-within:border-income"
+      : "focus-within:border-transfer";
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -269,36 +339,36 @@ function TransactionModalInner({
       <div className="shrink-0">
         {/* Header */}
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-semibold text-white">
+          <h2 className="text-base font-bold text-ink">
             {editing ? "Edit Transaction" : "New Transaction"}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+            className="rounded-xl p-1 text-ink-3 hover:bg-surface-2 hover:text-ink transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Type Switcher */}
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#090d16] p-1 border border-slate-800 mb-3">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-2 p-1 border border-line/70 mb-3">
           {(
             [
               {
                 id: "expense",
                 label: "Expense",
-                active: "bg-rose-500/20 text-rose-300 border border-rose-500/30",
+                active: "bg-expense-soft text-expense border border-expense/30",
               },
               {
                 id: "income",
                 label: "Income",
-                active: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30",
+                active: "bg-income-soft text-income border border-income/30",
               },
               {
                 id: "transfer",
                 label: "Transfer",
-                active: "bg-sky-500/20 text-sky-300 border border-sky-500/30",
+                active: "bg-transfer-soft text-transfer border border-transfer/30",
               },
             ] as const
           ).map((t) => (
@@ -306,8 +376,8 @@ function TransactionModalInner({
               key={t.id}
               type="button"
               onClick={() => handleTypeChange(t.id)}
-              className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
-                type === t.id ? t.active : "text-slate-400 hover:text-slate-200"
+              className={`rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+                type === t.id ? t.active : "text-ink-2 hover:text-ink"
               }`}
             >
               {t.label}
@@ -326,13 +396,13 @@ function TransactionModalInner({
             className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
               activePicker === "date"
                 ? activeUnderline
-                : "border-slate-800 hover:border-slate-700"
+                : "border-line hover:border-line-strong"
             }`}
           >
-            <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+            <span className="text-[11px] font-semibold text-ink-3 w-16 shrink-0">
               Date
             </span>
-            <span className="text-xs font-medium text-white truncate">
+            <span className="text-xs font-semibold text-ink truncate">
               {formatDisplayDate(date)}
             </span>
           </button>
@@ -348,13 +418,13 @@ function TransactionModalInner({
               className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
                 activePicker === "wallet"
                   ? activeUnderline
-                  : "border-slate-800 hover:border-slate-700"
+                  : "border-line hover:border-line-strong"
               }`}
             >
-              <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+              <span className="text-[11px] font-semibold text-ink-3 w-16 shrink-0">
                 {type === "transfer" ? "From" : "Account"}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink truncate min-w-0">
                 {selectedWallet && (
                   <span
                     className="h-2 w-2 rounded-full shrink-0"
@@ -377,13 +447,13 @@ function TransactionModalInner({
                 className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
                   activePicker === "toWallet"
                     ? activeUnderline
-                    : "border-slate-800 hover:border-slate-700"
+                    : "border-line hover:border-line-strong"
                 }`}
               >
-                <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                <span className="text-[11px] font-semibold text-ink-3 shrink-0">
                   To
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate min-w-0">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink truncate min-w-0">
                   {selectedToWallet && (
                     <span
                       className="h-2 w-2 rounded-full shrink-0"
@@ -409,17 +479,17 @@ function TransactionModalInner({
               className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
                 activePicker === "category"
                   ? activeUnderline
-                  : "border-slate-800 hover:border-slate-700"
+                  : "border-line hover:border-line-strong"
               }`}
             >
-              <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+              <span className="text-[11px] font-semibold text-ink-3 w-16 shrink-0">
                 Category
               </span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white truncate min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink truncate min-w-0">
                 <span
                   className="h-2 w-2 rounded-full shrink-0"
                   style={{
-                    backgroundColor: selectedCategory?.color ?? "#64748b",
+                    backgroundColor: selectedCategory?.color ?? "#8a928d",
                   }}
                 />
                 <span className="truncate">
@@ -439,43 +509,99 @@ function TransactionModalInner({
             className={`w-full flex items-center gap-2 border-b px-1 py-2.5 text-left transition cursor-pointer ${
               activePicker === "amount"
                 ? activeUnderline
-                : "border-slate-800 hover:border-slate-700"
+                : "border-line hover:border-line-strong"
             }`}
           >
-            <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
+            <span className="text-[11px] font-semibold text-ink-3 w-16 shrink-0">
               Amount
             </span>
             <span
-              className={`text-sm font-bold font-mono tabular-nums ${
-                amount && Number(amount) > 0 ? "text-white" : "text-slate-500"
+              className={`text-sm font-extrabold font-mono tabular-nums ${
+                (foreignCurrency ? nativeAmount && Number(nativeAmount) > 0 : amount && Number(amount) > 0)
+                  ? "text-ink"
+                  : "text-ink-3"
               }`}
             >
-              {formattedAmount}
+              {foreignCurrency
+                ? nativeAmount && Number(nativeAmount) > 0
+                  ? formatCurrency(Number(nativeAmount), foreignCurrency)
+                  : `${currencyMeta.symbol} 0`
+                : formattedAmount}
             </span>
           </button>
 
+          {/* 4b. Primary Currency Equivalent (when wallet uses a foreign Sub Currency) */}
+          {foreignCurrency && (
+            <div
+              className={`flex items-center gap-2 border-b border-line px-1 py-2 transition ${activeFocusUnderline}`}
+            >
+              <span className="text-[11px] font-semibold text-ink-3 w-16 shrink-0">
+                {currency}
+              </span>
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value={amount}
+                onFocus={() => {
+                  setAutoAdvance(false);
+                  setActivePicker(null);
+                }}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder={`Value in ${currency}...`}
+                className="w-full bg-transparent text-xs font-mono text-ink placeholder:text-ink-3 focus:outline-none"
+              />
+            </div>
+          )}
+
           {/* 5. Note */}
-          <div
-            className={`flex items-center gap-2 border-b border-slate-800 px-1 py-2 transition ${activeFocusUnderline}`}
-          >
-            <span className="text-[11px] font-medium text-slate-500 w-16 shrink-0">
-              Note
-            </span>
-            <input
-              type="text"
-              value={note}
-              onFocus={() => {
-                setAutoAdvance(false);
-                setActivePicker(null);
-              }}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional note..."
-              className="w-full bg-transparent text-xs text-white placeholder:text-slate-600 focus:outline-none"
-            />
+          <div className="space-y-1.5">
+            <div
+              className={`flex items-center gap-2 border-b border-line px-1 py-2 transition ${activeFocusUnderline}`}
+            >
+              <span className="text-[11px] font-semibold text-ink-3 w-16 shrink-0">
+                Note
+              </span>
+              <input
+                type="text"
+                value={note}
+                onFocus={() => {
+                  setAutoAdvance(false);
+                  setActivePicker(null);
+                  setNoteFocused(true);
+                }}
+                onBlur={() => setNoteFocused(false)}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  setNoteFocused(true);
+                }}
+                placeholder="Optional note..."
+                className="w-full bg-transparent text-xs text-ink placeholder:text-ink-3 focus:outline-none"
+              />
+            </div>
+
+            {noteFocused && noteSuggestions.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {noteSuggestions.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setNote(suggestion);
+                      setNoteFocused(false);
+                    }}
+                    className="shrink-0 rounded-full bg-surface-2 hover:opacity-90 active:scale-95 border border-line px-2.5 py-1 text-[11px] font-semibold text-ink transition cursor-pointer"
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {error && (
-            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 text-xs text-rose-300">
+            <div className="rounded-2xl bg-expense-soft border border-expense/30 px-3 py-1.5 text-xs text-expense font-semibold">
               {error}
             </div>
           )}
@@ -487,10 +613,10 @@ function TransactionModalInner({
                   type="button"
                   disabled={saving || deleting}
                   onClick={handleDelete}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-bold border transition cursor-pointer disabled:opacity-50 ${
                     confirmDelete
-                      ? "bg-rose-500 hover:bg-rose-400 border-rose-500 text-white"
-                      : "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300"
+                      ? "bg-expense border-expense text-white"
+                      : "bg-expense-soft border-expense/30 text-expense"
                   }`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -501,7 +627,7 @@ function TransactionModalInner({
                   disabled={saving || deleting}
                   onClick={handleDuplicate}
                   title="Duplicate with today's date"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold border border-slate-700 bg-[#090d16] hover:bg-slate-800 text-slate-200 transition cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-bold border border-line bg-surface-2 hover:opacity-90 text-ink transition cursor-pointer disabled:opacity-50"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Duplicate</span>
@@ -511,7 +637,7 @@ function TransactionModalInner({
             <button
               type="submit"
               disabled={saving || deleting}
-              className="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 text-xs sm:text-sm transition cursor-pointer"
+              className="flex-1 rounded-2xl bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-fg font-bold py-2.5 text-xs sm:text-sm transition cursor-pointer"
             >
               {saving ? "Saving..." : editing ? "Save Changes" : "Add Transaction"}
             </button>
@@ -520,7 +646,7 @@ function TransactionModalInner({
       </div>
 
       {/* Bottom Docked Picker Region */}
-      <div className="flex-1 min-h-0 overflow-y-auto mt-3 pt-3 border-t border-slate-800/80">
+      <div className="flex-1 min-h-0 overflow-y-auto mt-3 pt-3 border-t border-line">
         {activePicker === "date" ? (
           <DatePickerSheet
             value={date}
@@ -573,8 +699,9 @@ function TransactionModalInner({
                 id: c.id,
                 label: c.name,
                 color: c.color,
+                icon: resolveCategoryIconKey(c),
               })),
-              { id: "", label: "Uncategorized", color: "#64748b" },
+              { id: "", label: "Uncategorized", color: "#94a3b8", icon: "tag" },
             ]}
             onSelect={handleSelectCategory}
             onClose={() => {
@@ -593,9 +720,9 @@ function TransactionModalInner({
           />
         ) : activePicker === "amount" ? (
           <AmountKeypadSheet
-            value={amount}
-            currency={currency}
-            onChange={setAmount}
+            value={foreignCurrency ? nativeAmount : amount}
+            currency={foreignCurrency ?? currency}
+            onChange={foreignCurrency ? handleForeignAmountChange : setAmount}
             onDone={handleAmountDone}
             onClose={() => {
               setAutoAdvance(false);
